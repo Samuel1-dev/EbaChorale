@@ -1,0 +1,44 @@
+.filter-select {
+  width: auto;
+  min-width: 11rem;
+}
+
+.action-code {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.375rem;
+  background-color: #f1f5f9;
+  color: #0f172a;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.log-meta-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+
+  dt {
+    font-size: 0.75rem;
+    color: #64748b;
+  }
+
+  dd {
+    margin: 0.15rem 0 0;
+    font-size: 0.84rem;
+    font-weight: 600;
+    word-break: break-all;
+  }
+}
+
+.log-json {
+  margin: 0;
+  padding: 0.875rem;
+  border-radius: 0.625rem;
+  background-color: #0f172a;
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  overflow-x: auto;
+}

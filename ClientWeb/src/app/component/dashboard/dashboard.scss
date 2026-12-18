@@ -1,0 +1,48 @@
+.choirs-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+@media (max-width: 900px) {
+  .choirs-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+.choir-mini-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.choir-mini-card__name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.choir-mini-card__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.stat-num {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #059669;
+}
+
+.stat-lbl {
+  display: block;
+  font-size: 0.75rem;
+  color: #64748b;
+}

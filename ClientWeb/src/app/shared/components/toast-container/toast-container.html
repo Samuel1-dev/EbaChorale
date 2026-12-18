@@ -1,0 +1,19 @@
+<div class="toast-stack" aria-live="polite" aria-atomic="true">
+  @for (toast of notifications.toasts(); track toast.id) {
+    <div class="toast" [class]="'toast toast--' + toast.type" role="status">
+      <div class="toast__indicator" aria-hidden="true"></div>
+      <div class="toast__content">
+        <div class="toast__title">{{ toast.title }}</div>
+        <div class="toast__message">{{ toast.message }}</div>
+      </div>
+      <button
+        type="button"
+        class="toast__close"
+        (click)="notifications.dismiss(toast.id)"
+        aria-label="Fermer la notification"
+      >
+        ×
+      </button>
+    </div>
+  }
+</div>

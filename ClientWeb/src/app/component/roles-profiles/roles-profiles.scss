@@ -1,0 +1,16 @@
+.choir-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.section-gap {
+  margin-bottom: 1.25rem;
+}
+
+.perm-scroll {
+  max-height: 18rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}

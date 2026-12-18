@@ -1,0 +1,28 @@
+.loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 1200;
+  background-color: rgba(16, 185, 129, 0.16);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.loading-bar__track {
+  height: 100%;
+  width: 38%;
+  background: linear-gradient(90deg, #10b981, #059669);
+  border-radius: 9999px;
+  animation: loadingSlide 1.15s ease-in-out infinite;
+}
+
+@keyframes loadingSlide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}

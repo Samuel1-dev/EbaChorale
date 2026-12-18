@@ -1,0 +1,163 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-header__title">Tableau de bord</h1>
+    <p class="page-header__subtitle">
+      Vue globale de la plateforme Chorale EBA et des trois chorales administrées.
+    </p>
+  </div>
+
+  <div class="page-header__actions">
+    <a routerLink="/adhesions" class="btn btn--secondary">Demandes d’adhésion</a>
+    <a routerLink="/utilisateurs" class="btn btn--primary">Gérer les utilisateurs</a>
+  </div>
+</div>
+
+@if (dashboardError()) {
+  <app-error-state
+    [message]="dashboardError()!"
+    (retry)="loadDashboard()"
+  />
+} @else if (dashboard(); as data) {
+  <section class="kpi-grid" aria-label="Indicateurs clés">
+    <article class="kpi-card">
+      <div class="kpi-card__top">
+        <span class="kpi-card__label">Comptes globaux</span>
+        <span class="kpi-card__icon" aria-hidden="true">U</span>
+      </div>
+      <div class="kpi-card__value">{{ data.totalUsers }}</div>
+      <div class="kpi-card__meta">
+        <span class="kpi-trend">{{ data.activeUsers }} actifs</span>
+        <span>sur la plateforme</span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-card__top">
+        <span class="kpi-card__label">Sessions actives</span>
+        <span class="kpi-card__icon" aria-hidden="true">S</span>
+      </div>
+      <div class="kpi-card__value">{{ data.activeSessions }}</div>
+      <div class="kpi-card__meta">
+        <span class="kpi-trend">En ligne</span>
+        <span>appareils connectés</span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-card__top">
+        <span class="kpi-card__label">Chorales EBA</span>
+        <span class="kpi-card__icon" aria-hidden="true">C</span>
+      </div>
+      <div class="kpi-card__value">{{ data.choirs.length }}</div>
+      <div class="kpi-card__meta">
+        <span class="kpi-trend">{{ activeChoirsCount() }} actives</span>
+        <span>{{ totalChoirMemberships() }} appartenances</span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <div class="kpi-card__top">
+        <span class="kpi-card__label">Adhésions en attente</span>
+        <span class="kpi-card__icon" aria-hidden="true">A</span>
+      </div>
+      <div class="kpi-card__value">{{ requestsTotalItems() }}</div>
+      <div class="kpi-card__meta">
+        <span class="kpi-trend">À traiter</span>
+        <span>toutes chorales confondues</span>
+      </div>
+    </article>
+  </section>
+
+  <section class="choirs-strip" aria-label="Synthèse des chorales">
+    @for (choir of data.choirs; track choir.id) {
+      <article class="card choir-mini-card">
+        <div class="choir-mini-card__head">
+          <div>
+            <h2 class="choir-mini-card__name">{{ choir.name }}</h2>
+            <span class="cell-secondary">{{ choir.code }}</span>
+          </div>
+          <app-status-badge
+            [label]="choir.isActive ? 'Active' : 'Inactive'"
+            [variant]="choir.isActive ? 'success' : 'neutral'"
+          />
+        </div>
+        <div class="choir-mini-card__stats">
+          <div>
+            <span class="stat-num">{{ choir._count.memberships }}</span>
+            <span class="stat-lbl">Membres</span>
+          </div>
+          <div>
+            <span class="stat-num">{{ choir._count.songs }}</span>
+            <span class="stat-lbl">Chants</span>
+          </div>
+          <div>
+            <span class="stat-num">{{ choir._count.events }}</span>
+            <span class="stat-lbl">Événements</span>
+          </div>
+        </div>
+      </article>
+    }
+  </section>
+}
+
+<section class="table-card">
+  <div class="table-card__header">
+    <h2 class="table-card__title">Demandes d’adhésion en attente</h2>
+    <a routerLink="/adhesions" class="btn btn--secondary btn--sm">Voir toutes les demandes</a>
+  </div>
+
+  @if (requestsError()) {
+    <app-error-state [message]="requestsError()!" (retry)="loadPendingRequests(requestsPage())" />
+  } @else if (pendingRequests().length === 0) {
+    <app-empty-state
+      title="Aucune demande en attente"
+      description="Toutes les demandes d’adhésion aux chorales ont été traitées."
+    />
+  } @else {
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Membre</th>
+            <th>Chorale</th>
+            <th>Rôle souhaité</th>
+            <th>Date de demande</th>
+            <th>Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (req of pendingRequests(); track req.id) {
+            <tr>
+              <td>
+                <div class="cell-user">
+                  <span class="avatar-badge">{{ getInitials(req.memberNameSnapshot) }}</span>
+                  <div>
+                    <span class="cell-primary">{{ req.memberNameSnapshot }}</span>
+                    <span class="cell-secondary">{{ req.user?.email || 'Compte non lié' }}</span>
+                  </div>
+                </div>
+              </td>
+              <td>{{ req.choir?.name || 'Chorale' }}</td>
+              <td>{{ req.role | choirRoleLabel }}</td>
+              <td>{{ req.requestedAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>
+                <app-status-badge
+                  [label]="req.status | membershipStatusLabel"
+                  variant="warning"
+                  [showDot]="true"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      [currentPage]="requestsPage()"
+      [totalPages]="requestsTotalPages()"
+      [totalItems]="requestsTotalItems()"
+      (pageChange)="loadPendingRequests($event)"
+    />
+  }
+</section>

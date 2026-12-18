@@ -1,0 +1,331 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-header__title">Adhésions & appartenances</h1>
+    <p class="page-header__subtitle">
+      Suivez les demandes d’adhésion, approuvez ou refusez les candidatures et gérez les rôles par chorale.
+    </p>
+  </div>
+</div>
+
+<form novalidate [formGroup]="filterForm" (submit)="applyFilters($event)" class="toolbar-card">
+  <div class="toolbar-search">
+    <svg class="toolbar-search__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" stroke-linecap="round" />
+    </svg>
+    <input
+      type="text"
+      class="form-control form-control--with-icon"
+      formControlName="search"
+      placeholder="Rechercher un membre ou un e-mail..."
+      aria-label="Rechercher une demande d'adhésion"
+    />
+  </div>
+
+  <div class="toolbar-filters">
+    <select class="form-control filter-select" formControlName="choirId" aria-label="Filtrer par chorale">
+      <option value="">Toutes les chorales</option>
+      @for (choir of choirs(); track choir.id) {
+        <option [value]="choir.id">{{ choir.name }}</option>
+      }
+    </select>
+
+    <select class="form-control filter-select" formControlName="status" aria-label="Filtrer par statut">
+      <option value="">Tous les statuts</option>
+      <option value="PENDING">En attente</option>
+      <option value="ACTIVE">Actif</option>
+      <option value="REJECTED">Refusée</option>
+      <option value="SUSPENDED">Suspendu</option>
+      <option value="LEFT">Parti</option>
+    </select>
+
+    <button type="submit" class="btn btn--primary btn--sm">Filtrer</button>
+    <button type="button" class="btn btn--secondary btn--sm" (click)="resetFilters()">Réinitialiser</button>
+  </div>
+</form>
+
+<section class="table-card">
+  <div class="table-card__header">
+    <h2 class="table-card__title">Appartenances et demandes ({{ totalItems() }})</h2>
+  </div>
+
+  @if (loadError()) {
+    <app-error-state [message]="loadError()!" (retry)="loadMemberships(page())" />
+  } @else if (memberships().length === 0) {
+    <app-empty-state
+      title="Aucune appartenance trouvée"
+      description="Aucune demande ou appartenance ne correspond aux filtres sélectionnés."
+      actionLabel="Réinitialiser les filtres"
+      (action)="resetFilters()"
+    />
+  } @else {
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Membre</th>
+            <th>Chorale</th>
+            <th>Rôle / Profil</th>
+            <th>Date</th>
+            <th>Statut</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of memberships(); track item.id) {
+            <tr>
+              <td>
+                <span class="cell-primary">{{ item.memberNameSnapshot }}</span>
+                <span class="cell-secondary">{{ item.user?.email || 'Compte supprimé' }}</span>
+              </td>
+              <td>{{ item.choir?.name || 'Chorale' }}</td>
+              <td>
+                <span class="cell-primary">{{ item.role | choirRoleLabel }}</span>
+                @if (item.profile) {
+                  <span class="cell-secondary">Profil : {{ item.profile.name }}</span>
+                }
+              </td>
+              <td>{{ item.requestedAt | date: 'dd/MM/yyyy' }}</td>
+              <td>
+                <app-status-badge
+                  [label]="item.status | membershipStatusLabel"
+                  [variant]="getStatusVariant(item.status)"
+                  [showDot]="true"
+                />
+              </td>
+              <td>
+                <div class="table-actions">
+                  @if (item.status === 'PENDING') {
+                    <button
+                      type="button"
+                      class="btn btn--primary btn--sm"
+                      (click)="openApproveModal(item)"
+                    >
+                      Approuver
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn--danger-outline btn--sm"
+                      (click)="openRejectModal(item)"
+                    >
+                      Refuser
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      (click)="openEditMemberModal(item)"
+                    >
+                      Rôle / Statut
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      (click)="openPermissionsModal(item)"
+                    >
+                      Permissions
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      [currentPage]="page()"
+      [totalPages]="totalPages()"
+      [totalItems]="totalItems()"
+      (pageChange)="loadMemberships($event)"
+    />
+  }
+</section>
+
+@if (approvingItem(); as target) {
+  <div class="modal-backdrop" (click)="closeModals()">
+    <div class="modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title">Approuver l’adhésion — {{ target.memberNameSnapshot }}</h2>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeModals()">Fermer</button>
+      </div>
+      @if (modalError()) {
+        <div class="form-alert-error" role="alert">{{ modalError() }}</div>
+      }
+      <form novalidate [formGroup]="approveForm" (ngSubmit)="submitApprove()">
+        <div class="form-field">
+          <label class="form-label" for="ap-role">Rôle attribué</label>
+          <select id="ap-role" class="form-control" formControlName="role">
+            <option value="MEMBER">Membre</option>
+            <option value="CONDUCTOR">Chef d’orchestre</option>
+            <option value="SECRETARY">Secrétaire</option>
+            <option value="TREASURER">Trésorier</option>
+            <option value="SPIRITUAL_ADVISOR">Conseiller spirituel</option>
+            <option value="PRESIDENT">Président</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="ap-profile">Profil personnalisé (optionnel)</label>
+          <select id="ap-profile" class="form-control" formControlName="profileId">
+            <option value="">Aucun profil personnalisé</option>
+            @for (profile of modalProfiles(); track profile.id) {
+              <option [value]="profile.id">{{ profile.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn--secondary" (click)="closeModals()">Annuler</button>
+          <button type="submit" class="btn btn--primary" [disabled]="modalSaving()">
+            {{ modalSaving() ? 'Validation...' : 'Confirmer l’approbation' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (rejectingItem(); as target) {
+  <div class="modal-backdrop" (click)="closeModals()">
+    <div class="modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title">Refuser l’adhésion — {{ target.memberNameSnapshot }}</h2>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeModals()">Fermer</button>
+      </div>
+      @if (modalError()) {
+        <div class="form-alert-error" role="alert">{{ modalError() }}</div>
+      }
+      <form novalidate [formGroup]="rejectForm" (ngSubmit)="submitReject()">
+        <div class="form-field">
+          <label class="form-label" for="rj-reason">Motif du refus (optionnel)</label>
+          <textarea
+            id="rj-reason"
+            rows="3"
+            class="form-control"
+            [class.is-invalid]="isRejectInvalid()"
+            formControlName="reason"
+            placeholder="Précisez la raison du refus..."
+          ></textarea>
+          <app-form-error [control]="rejectForm.controls.reason" [submitted]="modalSubmitted()" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn--secondary" (click)="closeModals()">Annuler</button>
+          <button type="submit" class="btn btn--danger" [disabled]="modalSaving()">
+            {{ modalSaving() ? 'Traitement...' : 'Confirmer le refus' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (editingItem(); as target) {
+  <div class="modal-backdrop" (click)="closeModals()">
+    <div class="modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title">Modifier l’appartenance — {{ target.memberNameSnapshot }}</h2>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeModals()">Fermer</button>
+      </div>
+      @if (modalError()) {
+        <div class="form-alert-error" role="alert">{{ modalError() }}</div>
+      }
+      <form novalidate [formGroup]="editMemberForm" (ngSubmit)="submitEditMember()">
+        <div class="form-grid">
+          <div class="form-field">
+            <label class="form-label" for="em-role">Rôle</label>
+            <select id="em-role" class="form-control" formControlName="role">
+              <option value="PRESIDENT">Président</option>
+              <option value="TREASURER">Trésorier</option>
+              <option value="SECRETARY">Secrétaire</option>
+              <option value="CONDUCTOR">Chef d’orchestre</option>
+              <option value="SPIRITUAL_ADVISOR">Conseiller spirituel</option>
+              <option value="MEMBER">Membre</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="em-profile">Profil personnalisé</label>
+            <select id="em-profile" class="form-control" formControlName="profileId">
+              <option value="">Aucun</option>
+              @for (profile of modalProfiles(); track profile.id) {
+                <option [value]="profile.id">{{ profile.name }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="em-status">Statut</label>
+            <select id="em-status" class="form-control" formControlName="status">
+              <option value="ACTIVE">Actif</option>
+              <option value="SUSPENDED">Suspendu</option>
+              <option value="LEFT">Parti</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="em-voice">Pupitre</label>
+            <input
+              id="em-voice"
+              type="text"
+              class="form-control"
+              [class.is-invalid]="isEditVoiceInvalid()"
+              formControlName="voicePart"
+            />
+            <app-form-error [control]="editMemberForm.controls.voicePart" [submitted]="modalSubmitted()" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn--secondary" (click)="closeModals()">Annuler</button>
+          <button type="submit" class="btn btn--primary" [disabled]="modalSaving()">
+            {{ modalSaving() ? 'Enregistrement...' : 'Enregistrer' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (permissionsItem(); as target) {
+  <div class="modal-backdrop" (click)="closeModals()">
+    <div class="modal-card modal-card--lg" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title">Permissions individuelles — {{ target.memberNameSnapshot }}</h2>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeModals()">Fermer</button>
+      </div>
+      @if (modalError()) {
+        <div class="form-alert-error" role="alert">{{ modalError() }}</div>
+      }
+      <div class="perm-override-list">
+        @for (perm of availablePermissions(); track perm) {
+          <div class="perm-override-row">
+            <span class="perm-override-label">{{ permissionLabels[perm] || perm }}</span>
+            <select
+              class="form-control perm-override-select"
+              [value]="getOverrideState(perm)"
+              (change)="setOverrideState(perm, $any($event.target).value)"
+            >
+              <option value="inherit">Hériter du rôle</option>
+              <option value="grant">Accorder explicitement</option>
+              <option value="revoke">Révoquer explicitement</option>
+            </select>
+          </div>
+        }
+      </div>
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn btn--secondary"
+          [disabled]="modalSaving()"
+          (click)="submitPermissions(true)"
+        >
+          Réinitialiser au rôle
+        </button>
+        <button
+          type="button"
+          class="btn btn--primary"
+          [disabled]="modalSaving()"
+          (click)="submitPermissions(false)"
+        >
+          {{ modalSaving() ? 'Enregistrement...' : 'Enregistrer les dérogations' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

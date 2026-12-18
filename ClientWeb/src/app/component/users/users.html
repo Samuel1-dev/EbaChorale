@@ -1,0 +1,245 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-header__title">Utilisateurs de la plateforme</h1>
+    <p class="page-header__subtitle">
+      Consultez, complétez, activez ou supprimez les comptes globaux des utilisateurs.
+    </p>
+  </div>
+</div>
+
+<form novalidate [formGroup]="filterForm" (submit)="applyFilters($event)" class="toolbar-card">
+  <div class="toolbar-search">
+    <svg class="toolbar-search__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" stroke-linecap="round" />
+    </svg>
+    <input
+      type="text"
+      class="form-control form-control--with-icon"
+      formControlName="search"
+      placeholder="Nom, prénom, e-mail ou téléphone..."
+      aria-label="Rechercher un utilisateur"
+    />
+  </div>
+
+  <div class="toolbar-filters">
+    <select class="form-control filter-select" formControlName="status" aria-label="Filtrer par statut">
+      <option value="">Tous les statuts</option>
+      <option value="ACTIVE">Actif</option>
+      <option value="PENDING_VERIFICATION">À vérifier</option>
+      <option value="DISABLED">Désactivé</option>
+    </select>
+
+    <button type="submit" class="btn btn--primary btn--sm">Filtrer</button>
+    <button type="button" class="btn btn--secondary btn--sm" (click)="resetFilters()">
+      Réinitialiser
+    </button>
+  </div>
+</form>
+
+<section class="table-card">
+  <div class="table-card__header">
+    <h2 class="table-card__title">Liste des comptes ({{ totalItems() }})</h2>
+  </div>
+
+  @if (loadError()) {
+    <app-error-state [message]="loadError()!" (retry)="loadUsers(page())" />
+  } @else if (users().length === 0) {
+    <app-empty-state
+      title="Aucun utilisateur trouvé"
+      description="Aucun compte ne correspond à vos critères de recherche actuels."
+      actionLabel="Réinitialiser les filtres"
+      (action)="resetFilters()"
+    />
+  } @else {
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Utilisateur</th>
+            <th>Téléphone</th>
+            <th>E-mail vérifié</th>
+            <th>Chorales</th>
+            <th>Statut</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of users(); track user.id) {
+            <tr>
+              <td>
+                <div class="cell-user">
+                  <span class="avatar-badge">{{ getInitials(user) }}</span>
+                  <div>
+                    <span class="cell-primary">
+                      {{ user.firstName }} {{ user.lastName }}
+                      @if (user.isSuperAdmin) {
+                        <span class="super-tag">Admin</span>
+                      }
+                    </span>
+                    <span class="cell-secondary">{{ user.email }}</span>
+                  </div>
+                </div>
+              </td>
+              <td>{{ user.phone }}</td>
+              <td>
+                <app-status-badge
+                  [label]="user.isEmailVerified ? 'Vérifié' : 'Non vérifié'"
+                  [variant]="user.isEmailVerified ? 'info' : 'warning'"
+                />
+              </td>
+              <td>{{ user._count.memberships }}</td>
+              <td>
+                <app-status-badge
+                  [label]="user.status | userStatusLabel"
+                  [variant]="getStatusVariant(user.status)"
+                  [showDot]="true"
+                />
+              </td>
+              <td>
+                <div class="table-actions">
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    (click)="openEditModal(user)"
+                  >
+                    Modifier
+                  </button>
+                  @if (!user.isSuperAdmin) {
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      (click)="toggleStatus(user)"
+                    >
+                      {{ user.status === 'DISABLED' ? 'Activer' : 'Désactiver' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn--danger-outline btn--sm"
+                      (click)="deleteUser(user)"
+                    >
+                      Supprimer
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <app-pagination
+      [currentPage]="page()"
+      [totalPages]="totalPages()"
+      [totalItems]="totalItems()"
+      (pageChange)="loadUsers($event)"
+    />
+  }
+</section>
+
+@if (editingUser(); as target) {
+  <div class="modal-backdrop" (click)="closeEditModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title">
+          Compléter / modifier : {{ target.firstName }} {{ target.lastName }}
+        </h2>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeEditModal()">
+          Fermer
+        </button>
+      </div>
+
+      @if (editError()) {
+        <div class="form-alert-error" role="alert">{{ editError() }}</div>
+      }
+
+      <form novalidate [formGroup]="editForm" (ngSubmit)="submitEditProfile()">
+        <div class="form-grid">
+          <div class="form-field">
+            <label class="form-label" for="u-firstName">
+              Prénom <span class="form-required">*</span>
+            </label>
+            <input
+              id="u-firstName"
+              type="text"
+              class="form-control"
+              [class.is-invalid]="isEditInvalid('firstName')"
+              formControlName="firstName"
+            />
+            <app-form-error [control]="editForm.controls.firstName" [submitted]="editSubmitted()" />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="u-lastName">
+              Nom <span class="form-required">*</span>
+            </label>
+            <input
+              id="u-lastName"
+              type="text"
+              class="form-control"
+              [class.is-invalid]="isEditInvalid('lastName')"
+              formControlName="lastName"
+            />
+            <app-form-error [control]="editForm.controls.lastName" [submitted]="editSubmitted()" />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="u-phone">
+              Téléphone <span class="form-required">*</span>
+            </label>
+            <input
+              id="u-phone"
+              type="text"
+              class="form-control"
+              [class.is-invalid]="isEditInvalid('phone')"
+              formControlName="phone"
+            />
+            <app-form-error [control]="editForm.controls.phone" [submitted]="editSubmitted()" />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="u-gender">
+              Sexe <span class="form-required">*</span>
+            </label>
+            <select id="u-gender" class="form-control" formControlName="gender">
+              <option value="MALE">Homme</option>
+              <option value="FEMALE">Femme</option>
+              <option value="OTHER">Autre</option>
+            </select>
+            <app-form-error [control]="editForm.controls.gender" [submitted]="editSubmitted()" />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="u-status">
+              Statut du compte <span class="form-required">*</span>
+            </label>
+            <select id="u-status" class="form-control" formControlName="status">
+              <option value="ACTIVE">Actif</option>
+              <option value="PENDING_VERIFICATION">À vérifier</option>
+              <option value="DISABLED">Désactivé</option>
+            </select>
+            <app-form-error [control]="editForm.controls.status" [submitted]="editSubmitted()" />
+          </div>
+
+          <div class="form-field">
+            <span class="form-label">Vérification e-mail</span>
+            <label class="perm-item">
+              <input type="checkbox" formControlName="isEmailVerified" />
+              <span>Adresse e-mail vérifiée</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn--secondary" (click)="closeEditModal()">
+            Annuler
+          </button>
+          <button type="submit" class="btn btn--primary" [disabled]="editSaving()">
+            {{ editSaving() ? 'Enregistrement...' : 'Enregistrer les modifications' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

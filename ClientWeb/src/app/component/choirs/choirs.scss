@@ -1,0 +1,74 @@
+.choirs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+@media (max-width: 1080px) {
+  .choirs-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.choir-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.choir-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.choir-code {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #059669;
+  letter-spacing: 0.04em;
+}
+
+.choir-title {
+  margin: 0.2rem 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.choir-desc {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #64748b;
+  line-height: 1.5;
+  flex: 1;
+}
+
+.choir-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 0.625rem;
+  background-color: #f8fafc;
+}
+
+.choir-metric {
+  strong {
+    display: block;
+    font-size: 1.125rem;
+    color: #0f172a;
+  }
+  span {
+    font-size: 0.75rem;
+    color: #64748b;
+  }
+}
+
+.choir-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

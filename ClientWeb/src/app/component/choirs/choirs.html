@@ -1,0 +1,269 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-header__title">Gestion des trois chorales</h1>
+    <p class="page-header__subtitle">
+      Administrez les paramètres généraux, la présidence et les affectations des chorales EBA.
+    </p>
+  </div>
+  <div class="page-header__actions">
+    <a routerLink="/roles-profils" class="btn btn--secondary">Rôles & profils</a>
+    <a routerLink="/adhesions" class="btn btn--primary">Voir les adhésions</a>
+  </div>
+</div>
+
+@if (loadError()) {
+  <app-error-state [message]="loadError()!" (retry)="loadChoirs()" />
+} @else if (choirs().length === 0) {
+  <app-empty-state
+    title="Aucune chorale configurée"
+    description="Les trois chorales EBA apparaîtront ici dès qu’elles seront disponibles."
+  />
+} @else {
+  <section class="choirs-grid">
+    @for (choir of choirs(); track choir.id) {
+      <article class="card choir-card">
+        <div class="choir-card__head">
+          <div>
+            <span class="choir-code">{{ choir.code }}</span>
+            <h2 class="choir-title">{{ choir.name }}</h2>
+          </div>
+          <app-status-badge
+            [label]="choir.isActive ? 'Active' : 'Inactive'"
+            [variant]="choir.isActive ? 'success' : 'neutral'"
+            [showDot]="true"
+          />
+        </div>
+
+        <p class="choir-desc">
+          {{ choir.description || 'Aucune description renseignée pour cette chorale.' }}
+        </p>
+
+        <div class="choir-metrics">
+          <div class="choir-metric">
+            <strong>{{ choir._count.memberships }}</strong>
+            <span>Appartenances</span>
+          </div>
+          <div class="choir-metric">
+            <strong>{{ choir._count.songs }}</strong>
+            <span>Chants</span>
+          </div>
+          <div class="choir-metric">
+            <strong>{{ choir._count.events }}</strong>
+            <span>Événements</span>
+          </div>
+        </div>
+
+        <div class="choir-actions">
+          <button type="button" class="btn btn--secondary btn--sm" (click)="openEditChoir(choir)">
+            Modifier infos
+          </button>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="openPresidentModal(choir)">
+            Nommer président
+          </button>
+          <button type="button" class="btn btn--primary btn--sm" (click)="openAssignMemberModal(choir)">
+            Affecter un membre
+          </button>
+        </div>
+      </article>
+    }
+  </section>
+}
+
+@if (editingChoir(); as target) {
+  <div class="modal-backdrop" (click)="closeEditChoir()">
+    <div class="modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title">Modifier : {{ target.name }}</h2>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeEditChoir()">Fermer</button>
+      </div>
+
+      @if (editError()) {
+        <div class="form-alert-error" role="alert">{{ editError() }}</div>
+      }
+
+      <form novalidate [formGroup]="editForm" (ngSubmit)="submitEditChoir()">
+        <div class="form-field">
+          <label class="form-label" for="c-name">
+            Nom de la chorale <span class="form-required">*</span>
+          </label>
+          <input
+            id="c-name"
+            type="text"
+            class="form-control"
+            [class.is-invalid]="isEditInvalid('name')"
+            formControlName="name"
+          />
+          <app-form-error [control]="editForm.controls.name" [submitted]="editSubmitted()" />
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="c-desc">Description</label>
+          <textarea
+            id="c-desc"
+            rows="3"
+            class="form-control"
+            [class.is-invalid]="isEditInvalid('description')"
+            formControlName="description"
+          ></textarea>
+          <app-form-error [control]="editForm.controls.description" [submitted]="editSubmitted()" />
+        </div>
+
+        <div class="form-field">
+          <label class="perm-item">
+            <input type="checkbox" formControlName="isActive" />
+            <span>Chorale active sur la plateforme</span>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn--secondary" (click)="closeEditChoir()">Annuler</button>
+          <button type="submit" class="btn btn--primary" [disabled]="editSaving()">
+            {{ editSaving() ? 'Enregistrement...' : 'Enregistrer' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (presidentChoir(); as target) {
+  <div class="modal-backdrop" (click)="closePresidentModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title">Nommer le président — {{ target.name }}</h2>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closePresidentModal()">Fermer</button>
+      </div>
+
+      @if (presidentError()) {
+        <div class="form-alert-error" role="alert">{{ presidentError() }}</div>
+      }
+
+      <form novalidate [formGroup]="presidentForm" (ngSubmit)="submitPresident()">
+        <div class="form-field">
+          <label class="form-label" for="p-userId">
+            Sélectionner un utilisateur actif <span class="form-required">*</span>
+          </label>
+          <select
+            id="p-userId"
+            class="form-control"
+            [class.is-invalid]="isPresidentInvalid()"
+            formControlName="userId"
+          >
+            <option value="">-- Choisir un utilisateur --</option>
+            @for (user of activeUsers(); track user.id) {
+              <option [value]="user.id">
+                {{ user.firstName }} {{ user.lastName }} ({{ user.email }})
+              </option>
+            }
+          </select>
+          <app-form-error
+            [control]="presidentForm.controls.userId"
+            [submitted]="presidentSubmitted()"
+          />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn--secondary" (click)="closePresidentModal()">Annuler</button>
+          <button type="submit" class="btn btn--primary" [disabled]="presidentSaving()">
+            {{ presidentSaving() ? 'Attribution...' : 'Attribuer la présidence' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (assignChoir(); as target) {
+  <div class="modal-backdrop" (click)="closeAssignMemberModal()">
+    <div class="modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title">Affecter un membre — {{ target.name }}</h2>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeAssignMemberModal()">Fermer</button>
+      </div>
+
+      @if (assignError()) {
+        <div class="form-alert-error" role="alert">{{ assignError() }}</div>
+      }
+
+      <form novalidate [formGroup]="assignForm" (ngSubmit)="submitAssignMember()">
+        <div class="form-grid">
+          <div class="form-field form-field--full">
+            <label class="form-label" for="a-userId">
+              Utilisateur <span class="form-required">*</span>
+            </label>
+            <select
+              id="a-userId"
+              class="form-control"
+              [class.is-invalid]="isAssignInvalid('userId')"
+              formControlName="userId"
+            >
+              <option value="">-- Choisir un utilisateur --</option>
+              @for (user of activeUsers(); track user.id) {
+                <option [value]="user.id">
+                  {{ user.firstName }} {{ user.lastName }} ({{ user.email }})
+                </option>
+              }
+            </select>
+            <app-form-error [control]="assignForm.controls.userId" [submitted]="assignSubmitted()" />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="a-role">
+              Rôle dans la chorale <span class="form-required">*</span>
+            </label>
+            <select id="a-role" class="form-control" formControlName="role">
+              <option value="PRESIDENT">Président</option>
+              <option value="TREASURER">Trésorier</option>
+              <option value="SECRETARY">Secrétaire</option>
+              <option value="CONDUCTOR">Chef d’orchestre</option>
+              <option value="SPIRITUAL_ADVISOR">Conseiller spirituel</option>
+              <option value="MEMBER">Membre</option>
+            </select>
+            <app-form-error [control]="assignForm.controls.role" [submitted]="assignSubmitted()" />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="a-profile">Profil personnalisé (optionnel)</label>
+            <select id="a-profile" class="form-control" formControlName="profileId">
+              <option value="">Aucun profil personnalisé</option>
+              @for (profile of choirProfiles(); track profile.id) {
+                <option [value]="profile.id">{{ profile.name }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="a-status">
+              Statut <span class="form-required">*</span>
+            </label>
+            <select id="a-status" class="form-control" formControlName="status">
+              <option value="ACTIVE">Actif</option>
+              <option value="PENDING">En attente</option>
+              <option value="SUSPENDED">Suspendu</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="a-voice">Pupitre (optionnel)</label>
+            <input
+              id="a-voice"
+              type="text"
+              class="form-control"
+              [class.is-invalid]="isAssignInvalid('voicePart')"
+              formControlName="voicePart"
+              placeholder="Soprano, Ténor, Basse..."
+            />
+            <app-form-error [control]="assignForm.controls.voicePart" [submitted]="assignSubmitted()" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn--secondary" (click)="closeAssignMemberModal()">Annuler</button>
+          <button type="submit" class="btn btn--primary" [disabled]="assignSaving()">
+            {{ assignSaving() ? 'Enregistrement...' : 'Enregistrer l’appartenance' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

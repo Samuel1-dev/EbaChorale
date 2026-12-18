@@ -1,0 +1,26 @@
+@if (dialogService.activeDialog(); as dialog) {
+  <div class="dialog-backdrop" role="dialog" aria-modal="true">
+    <div class="dialog-card">
+      <h3 class="dialog-card__title">{{ dialog.options.title }}</h3>
+      <p class="dialog-card__message">{{ dialog.options.message }}</p>
+      <div class="dialog-card__actions">
+        <button
+          type="button"
+          class="btn btn--secondary"
+          (click)="dialogService.respond(false)"
+        >
+          {{ dialog.options.cancelLabel }}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [class.btn--danger]="dialog.options.tone === 'danger'"
+          [class.btn--primary]="dialog.options.tone !== 'danger'"
+          (click)="dialogService.respond(true)"
+        >
+          {{ dialog.options.confirmLabel }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

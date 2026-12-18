@@ -1,0 +1,63 @@
+@if (totalPages() > 1 || totalItems() > 0) {
+  <div class="pagination-wrapper">
+    @if (totalItems() > 0) {
+      <span class="pagination-summary">
+        Page {{ currentPage() }} sur {{ totalPages() }} — {{ totalItems() }} élément(s)
+      </span>
+    }
+
+    @if (totalPages() > 1) {
+      <nav class="pagination-controls" aria-label="Pagination">
+        <button
+          type="button"
+          class="page-btn"
+          [disabled]="currentPage() <= 1"
+          (click)="goToPage(1)"
+          aria-label="Première page"
+        >
+          «
+        </button>
+        <button
+          type="button"
+          class="page-btn"
+          [disabled]="currentPage() <= 1"
+          (click)="goToPage(currentPage() - 1)"
+          aria-label="Page précédente"
+        >
+          ‹
+        </button>
+
+        @for (page of visiblePages(); track page) {
+          <button
+            type="button"
+            class="page-btn"
+            [class.page-btn--active]="page === currentPage()"
+            (click)="goToPage(page)"
+            [attr.aria-current]="page === currentPage() ? 'page' : null"
+          >
+            {{ page }}
+          </button>
+        }
+
+        <button
+          type="button"
+          class="page-btn"
+          [disabled]="currentPage() >= totalPages()"
+          (click)="goToPage(currentPage() + 1)"
+          aria-label="Page suivante"
+        >
+          ›
+        </button>
+        <button
+          type="button"
+          class="page-btn"
+          [disabled]="currentPage() >= totalPages()"
+          (click)="goToPage(totalPages())"
+          aria-label="Dernière page"
+        >
+          »
+        </button>
+      </nav>
+    }
+  </div>
+}

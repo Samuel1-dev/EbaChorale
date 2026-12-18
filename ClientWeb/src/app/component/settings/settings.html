@@ -1,0 +1,203 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-header__title">Paramètres & sécurité</h1>
+    <p class="page-header__subtitle">
+      Gérez votre profil administrateur, votre mot de passe et vos sessions actives.
+    </p>
+  </div>
+</div>
+
+<div class="settings-grid">
+  <section class="card">
+    <h2 class="section-title">Mon profil administrateur</h2>
+
+    @if (profileError()) {
+      <div class="form-alert-error" role="alert">{{ profileError() }}</div>
+    }
+
+    <form novalidate [formGroup]="profileForm" (ngSubmit)="saveProfile()">
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="form-label" for="s-firstName">
+            Prénom <span class="form-required">*</span>
+          </label>
+          <input
+            id="s-firstName"
+            type="text"
+            class="form-control"
+            [class.is-invalid]="isProfileInvalid('firstName')"
+            formControlName="firstName"
+          />
+          <app-form-error [control]="profileForm.controls.firstName" [submitted]="profileSubmitted()" />
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="s-lastName">
+            Nom <span class="form-required">*</span>
+          </label>
+          <input
+            id="s-lastName"
+            type="text"
+            class="form-control"
+            [class.is-invalid]="isProfileInvalid('lastName')"
+            formControlName="lastName"
+          />
+          <app-form-error [control]="profileForm.controls.lastName" [submitted]="profileSubmitted()" />
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="s-phone">
+            Téléphone <span class="form-required">*</span>
+          </label>
+          <input
+            id="s-phone"
+            type="text"
+            class="form-control"
+            [class.is-invalid]="isProfileInvalid('phone')"
+            formControlName="phone"
+          />
+          <app-form-error [control]="profileForm.controls.phone" [submitted]="profileSubmitted()" />
+        </div>
+
+        <div class="form-field">
+          <label class="form-label" for="s-gender">
+            Sexe <span class="form-required">*</span>
+          </label>
+          <select id="s-gender" class="form-control" formControlName="gender">
+            <option value="MALE">Homme</option>
+            <option value="FEMALE">Femme</option>
+            <option value="OTHER">Autre</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn--primary" [disabled]="profileSaving()">
+        {{ profileSaving() ? 'Enregistrement...' : 'Mettre à jour le profil' }}
+      </button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">Modifier le mot de passe</h2>
+
+    @if (passwordError()) {
+      <div class="form-alert-error" role="alert">{{ passwordError() }}</div>
+    }
+
+    <form novalidate [formGroup]="passwordForm" (ngSubmit)="changePassword()">
+      <div class="form-field">
+        <label class="form-label" for="pw-current">
+          Mot de passe actuel <span class="form-required">*</span>
+        </label>
+        <input
+          id="pw-current"
+          type="password"
+          class="form-control"
+          [class.is-invalid]="isPasswordInvalid('currentPassword')"
+          formControlName="currentPassword"
+        />
+        <app-form-error
+          [control]="passwordForm.controls.currentPassword"
+          [submitted]="passwordSubmitted()"
+        />
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="pw-new">
+          Nouveau mot de passe <span class="form-required">*</span>
+        </label>
+        <input
+          id="pw-new"
+          type="password"
+          class="form-control"
+          [class.is-invalid]="isPasswordInvalid('newPassword')"
+          formControlName="newPassword"
+        />
+        <app-form-error
+          [control]="passwordForm.controls.newPassword"
+          [submitted]="passwordSubmitted()"
+        />
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="pw-confirm">
+          Confirmer le nouveau mot de passe <span class="form-required">*</span>
+        </label>
+        <input
+          id="pw-confirm"
+          type="password"
+          class="form-control"
+          [class.is-invalid]="isPasswordInvalid('confirmPassword')"
+          formControlName="confirmPassword"
+        />
+        <app-form-error
+          [control]="passwordForm.controls.confirmPassword"
+          [submitted]="passwordSubmitted()"
+        />
+      </div>
+
+      <button type="submit" class="btn btn--primary" [disabled]="passwordSaving()">
+        {{ passwordSaving() ? 'Modification...' : 'Changer le mot de passe' }}
+      </button>
+    </form>
+  </section>
+</div>
+
+<section class="table-card">
+  <div class="table-card__header">
+    <h2 class="table-card__title">Sessions actives</h2>
+    <button type="button" class="btn btn--danger-outline btn--sm" (click)="logoutAllDevices()">
+      Déconnecter tous les appareils
+    </button>
+  </div>
+
+  @if (sessionsError()) {
+    <app-error-state [message]="sessionsError()!" (retry)="loadSessions()" />
+  } @else if (sessions().length === 0) {
+    <app-empty-state
+      title="Aucune session active"
+      description="Aucune session ouverte n’a été trouvée pour ce compte."
+    />
+  } @else {
+    <div class="table-responsive">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Appareil</th>
+            <th>Adresse IP</th>
+            <th>Dernière activité</th>
+            <th>Expiration</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (session of sessions(); track session.id) {
+            <tr>
+              <td>
+                <span class="cell-primary">
+                  {{ session.deviceInfo || session.deviceType }}
+                  @if (session.isCurrent) {
+                    <app-status-badge label="Session actuelle" variant="success" />
+                  }
+                </span>
+                <span class="cell-secondary">Type : {{ session.deviceType }}</span>
+              </td>
+              <td>{{ session.ipAddress || '—' }}</td>
+              <td>{{ session.lastActivityAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ session.expiresAt | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>
+                <button
+                  type="button"
+                  class="btn btn--danger-outline btn--sm"
+                  (click)="revokeSession(session)"
+                >
+                  Révoquer
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

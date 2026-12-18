@@ -1,0 +1,66 @@
+<div class="login-page">
+  <div class="login-card">
+    <div class="login-header">
+      <div class="login-logo" aria-hidden="true">E</div>
+      <h1 class="login-title">Chorale EBA</h1>
+      <p class="login-subtitle">Espace réservé à l’administrateur général</p>
+    </div>
+
+    @if (serverErrorMessage()) {
+      <div class="form-alert-error" role="alert">
+        {{ serverErrorMessage() }}
+      </div>
+    }
+
+    <form novalidate [formGroup]="loginForm" (ngSubmit)="onSubmit()">
+      <div class="form-field">
+        <label class="form-label" for="login-email">
+          Adresse e-mail <span class="form-required">*</span>
+        </label>
+        <input
+          id="login-email"
+          type="email"
+          autocomplete="email"
+          class="form-control"
+          [class.is-invalid]="isInvalid('email')"
+          formControlName="email"
+          placeholder="admin@chorale-eba.org"
+        />
+        <app-form-error [control]="loginForm.controls.email" [submitted]="submitted()" />
+      </div>
+
+      <div class="form-field">
+        <label class="form-label" for="login-password">
+          Mot de passe <span class="form-required">*</span>
+        </label>
+        <div class="password-input-wrap">
+          <input
+            id="login-password"
+            [type]="showPassword() ? 'text' : 'password'"
+            autocomplete="current-password"
+            class="form-control password-input"
+            [class.is-invalid]="isInvalid('password')"
+            formControlName="password"
+            placeholder="Votre mot de passe"
+          />
+          <button
+            type="button"
+            class="toggle-pw-btn"
+            (click)="togglePasswordVisibility()"
+          >
+            {{ showPassword() ? 'Masquer' : 'Afficher' }}
+          </button>
+        </div>
+        <app-form-error [control]="loginForm.controls.password" [submitted]="submitted()" />
+      </div>
+
+      <button type="submit" class="btn btn--primary login-submit" [disabled]="submitting()">
+        {{ submitting() ? 'Connexion en cours...' : 'Se connecter à l’administration' }}
+      </button>
+    </form>
+
+    <p class="login-security-note">
+      Connexion sécurisée par cookies HttpOnly et protection CSRF. Aucun jeton n’est conservé dans le navigateur.
+    </p>
+  </div>
+</div>
