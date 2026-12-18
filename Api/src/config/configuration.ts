@@ -8,6 +8,9 @@ export interface AppConfiguration {
     frontendOrigins: string[];
     forceHttps: boolean;
     trustProxy: boolean;
+    cookieSameSite: 'lax' | 'strict' | 'none';
+    cookieSecure: boolean;
+    cookieDomain: string;
   };
   auth: {
     jwtAccessSecret: string;
@@ -73,6 +76,13 @@ export const configuration = (): AppConfiguration => {
       frontendOrigins,
       forceHttps: process.env.FORCE_HTTPS === 'true',
       trustProxy: process.env.TRUST_PROXY === 'true',
+      cookieSameSite:
+        (process.env.COOKIE_SAMESITE as 'lax' | 'strict' | 'none') ?? 'lax',
+      cookieSecure:
+        process.env.COOKIE_SECURE !== undefined
+          ? process.env.COOKIE_SECURE === 'true'
+          : nodeEnv === 'production',
+      cookieDomain: process.env.COOKIE_DOMAIN ?? '',
     },
     auth: {
       jwtAccessSecret: process.env.JWT_ACCESS_SECRET ?? '',

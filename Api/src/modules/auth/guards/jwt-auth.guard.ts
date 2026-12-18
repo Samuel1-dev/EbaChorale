@@ -13,6 +13,10 @@ import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { AuthenticatedUser } from '../../../common/interfaces/authenticated-user.interface';
 import { PrismaService } from '../../../database/prisma.service';
+import {
+  ACCESS_COOKIE_NAME,
+  REFRESH_COOKIE_NAME,
+} from '../services/web-auth-cookie.service';
 
 interface AccessJwtPayload {
   sub?: string;
@@ -43,11 +47,23 @@ export class JwtAuthGuard implements CanActivate {
 
     const request = context.switchToHttp().getRequest<{
       headers: Record<string, string | string[] | undefined>;
+      cookies?: Record<string, string | undefined>;
       user?: AuthenticatedUser;
     }>();
 
-    const token = this.extractBearerToken(request.headers.authorization);
+    const bearerToken = this.extractBearerToken(request.headers.authorization);
+    const cookieToken = request.cookies?.[ACCESS_COOKIE_NAME];
+    const token = bearerToken ?? cookieToken ?? null;
+
     if (!token) {
+      if (request.cookies?.[REFRESH_COOKIE_NAME]) {
+        throw new AppException(
+          PublicErrorMessages.ACCESS_TOKEN_EXPIRED,
+          HttpStatus.UNAUTHORIZED,
+          ErrorCode.ACCESS_TOKEN_EXPIRED,
+        );
+      }
+
       throw new AppException(
         PublicErrorMessages.PLEASE_RELOGIN,
         HttpStatus.UNAUTHORIZED,

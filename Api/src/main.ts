@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import * as cookieParser from 'cookie-parser';
 import { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
@@ -52,6 +53,8 @@ async function bootstrap(): Promise<void> {
     });
   }
 
+  app.use(cookieParser());
+
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -85,6 +88,8 @@ async function bootstrap(): Promise<void> {
       'Content-Type',
       'Authorization',
       'X-Request-Id',
+      'X-XSRF-TOKEN',
+      'X-Auth-Mode',
       'Accept',
     ],
   });

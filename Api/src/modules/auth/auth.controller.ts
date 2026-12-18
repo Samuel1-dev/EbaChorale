@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Req,
+  Res,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -16,9 +17,12 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { Response } from 'express';
+import { ErrorCode, PublicErrorMessages } from '../../common/constants/error-codes';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator';
+import { AppException } from '../../common/exceptions/app.exception';
 import { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 import { RequestWithId } from '../../common/middleware/request-id.middleware';
 import { SafeUuidPipe } from '../../common/pipes/safe-uuid.pipe';
@@ -33,11 +37,41 @@ import {
   VerifyEmailDto,
   VerifyResetTokenDto,
 } from './dto/auth.dto';
+import {
+  ACCESS_COOKIE_NAME,
+  CSRF_COOKIE_NAME,
+  REFRESH_COOKIE_NAME,
+  WebAuthCookieService,
+} from './services/web-auth-cookie.service';
+
+type RequestWithCookies = RequestWithId & {
+  cookies?: Record<string, string | undefined>;
+};
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly webAuthCookieService: WebAuthCookieService,
+  ) {}
+
+  @Public()
+  @Get('csrf')
+  @ResponseMessage('Jeton CSRF initialisé.')
+  @ApiOperation({
+    summary: 'Initialiser le cookie CSRF pour les clients Web',
+  })
+  getCsrfToken(
+    @Req() req: RequestWithCookies,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const csrfToken = this.webAuthCookieService.issueCsrfCookie(
+      res,
+      req.cookies?.[CSRF_COOKIE_NAME],
+    );
+    return { csrfToken };
+  }
 
   @Public()
   @Post('register')
@@ -100,11 +134,58 @@ export class AuthController {
   @ApiOperation({
     summary: 'Renouveler Access Token et Refresh Token avec rotation',
   })
-  async refresh(@Body() dto: RefreshTokenDto, @Req() req: RequestWithId) {
-    return this.authService.refreshTokens(dto, {
-      requestId: req.requestId,
-      ipAddress: req.ip,
-    });
+  async refresh(
+    @Body() dto: RefreshTokenDto,
+    @Req() req: RequestWithCookies,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const isCookieMode =
+      req.headers['x-auth-mode'] === 'cookie' ||
+      Boolean(req.cookies?.[REFRESH_COOKIE_NAME]);
+    const refreshToken = dto.refreshToken || req.cookies?.[REFRESH_COOKIE_NAME];
+
+    if (!refreshToken) {
+      if (isCookieMode) {
+        this.webAuthCookieService.clearAuthCookies(res);
+      }
+      throw new AppException(
+        PublicErrorMessages.SESSION_INVALID,
+        HttpStatus.UNAUTHORIZED,
+        ErrorCode.SESSION_INVALID,
+      );
+    }
+
+    try {
+      const tokens = await this.authService.refreshTokens(
+        { refreshToken },
+        {
+          requestId: req.requestId,
+          ipAddress: req.ip,
+        },
+      );
+
+      if (isCookieMode) {
+        const csrfToken = this.webAuthCookieService.setAuthCookies(
+          res,
+          tokens.accessToken,
+          tokens.refreshToken,
+        );
+        return {
+          expiresIn: tokens.expiresIn,
+          sessionId: tokens.sessionId,
+          user: tokens.user,
+          authMode: 'cookie',
+          csrfToken,
+        };
+      }
+
+      return tokens;
+    } catch (error) {
+      if (isCookieMode) {
+        this.webAuthCookieService.clearAuthCookies(res);
+      }
+      throw error;
+    }
   }
 
   @ApiBearerAuth('JWT-auth')
@@ -122,12 +203,27 @@ export class AuthController {
   @ApiOperation({ summary: 'Révoquer la session courante' })
   async logout(
     @CurrentUser() user: AuthenticatedUser,
-    @Req() req: RequestWithId,
+    @Req() req: RequestWithCookies,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.authService.logoutCurrentSession(user.userId, user.sessionId, {
-      requestId: req.requestId,
-      ipAddress: req.ip,
-    });
+    const result = await this.authService.logoutCurrentSession(
+      user.userId,
+      user.sessionId,
+      {
+        requestId: req.requestId,
+        ipAddress: req.ip,
+      },
+    );
+
+    if (
+      req.headers['x-auth-mode'] === 'cookie' ||
+      req.cookies?.[ACCESS_COOKIE_NAME] ||
+      req.cookies?.[REFRESH_COOKIE_NAME]
+    ) {
+      this.webAuthCookieService.clearAuthCookies(res);
+    }
+
+    return result;
   }
 
   @ApiBearerAuth('JWT-auth')
@@ -152,12 +248,23 @@ export class AuthController {
   @ApiOperation({ summary: 'Déconnecter tous les appareils' })
   async logoutAll(
     @CurrentUser() user: AuthenticatedUser,
-    @Req() req: RequestWithId,
+    @Req() req: RequestWithCookies,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.authService.logoutAllSessions(user.userId, {
+    const result = await this.authService.logoutAllSessions(user.userId, {
       requestId: req.requestId,
       ipAddress: req.ip,
     });
+
+    if (
+      req.headers['x-auth-mode'] === 'cookie' ||
+      req.cookies?.[ACCESS_COOKIE_NAME] ||
+      req.cookies?.[REFRESH_COOKIE_NAME]
+    ) {
+      this.webAuthCookieService.clearAuthCookies(res);
+    }
+
+    return result;
   }
 
   @Public()

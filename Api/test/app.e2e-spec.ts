@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import { ChoirRole, MembershipStatus, SessionStatus, UserStatus } from '@prisma/client';
+import * as cookieParser from 'cookie-parser';
 import * as request from 'supertest';
 import { ErrorCode, PublicErrorMessages } from '../src/common/constants/error-codes';
 import { AppException } from '../src/common/exceptions/app.exception';
@@ -47,12 +48,17 @@ describe('EBA Chorale API HTTP Security & Isolation (e2e)', () => {
       user: {
         findUnique: jest.fn(),
         create: jest.fn(),
+        update: jest.fn().mockResolvedValue(undefined),
         count: jest.fn().mockResolvedValue(2),
       },
       session: {
         findUnique: jest.fn(),
+        create: jest.fn(),
         update: jest.fn().mockResolvedValue(undefined),
         count: jest.fn().mockResolvedValue(1),
+      },
+      refreshTokenRecord: {
+        create: jest.fn().mockResolvedValue(undefined),
       },
       choir: {
         findUnique: jest.fn(),
@@ -87,6 +93,7 @@ describe('EBA Chorale API HTTP Security & Isolation (e2e)', () => {
       .compile();
 
     app = moduleRef.createNestApplication();
+    app.use(cookieParser());
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
       new ValidationPipe({
@@ -350,5 +357,103 @@ describe('EBA Chorale API HTTP Security & Isolation (e2e)', () => {
       .expect(401);
 
     expect(res.body.errorCode).toBe(ErrorCode.INVALID_CREDENTIALS);
+  });
+
+  it('gère le flux cookie HttpOnly + protection CSRF pour /admin/auth/login', async () => {
+    const csrfRes = await request(app.getHttpServer())
+      .get('/api/v1/auth/csrf')
+      .expect(200);
+
+    const csrfToken = csrfRes.body.data.csrfToken as string;
+    const csrfCookies = csrfRes.headers['set-cookie'] as unknown as string[];
+    expect(csrfToken).toBeTruthy();
+    expect(csrfCookies.some((c) => c.startsWith('eba_csrf_token='))).toBe(true);
+
+    const argon2 = await import('argon2');
+    const passwordHash = await argon2.hash('AdminPass123!', {
+      type: argon2.argon2id,
+    });
+
+    // Sans header X-XSRF-TOKEN en mode cookie -> 403 CSRF
+    await request(app.getHttpServer())
+      .post('/api/v1/admin/auth/login')
+      .set('X-Auth-Mode', 'cookie')
+      .set('Cookie', csrfCookies)
+      .send({
+        email: 'admin@test.local',
+        password: 'AdminPass123!',
+      })
+      .expect(403);
+
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      id: adminId,
+      firstName: 'Admin',
+      lastName: 'Principal',
+      email: 'admin@test.local',
+      phone: '+0000',
+      gender: 'OTHER',
+      passwordHash,
+      isEmailVerified: true,
+      isSuperAdmin: true,
+      status: UserStatus.ACTIVE,
+      profilePhotoFileId: null,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    });
+    prismaMock.session.create.mockResolvedValueOnce({
+      id: adminSessionId,
+      familyId: 'fam-admin',
+      deviceType: 'WEB',
+    });
+
+    const loginRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/auth/login')
+      .set('X-Auth-Mode', 'cookie')
+      .set('Cookie', csrfCookies)
+      .set('X-XSRF-TOKEN', csrfToken)
+      .send({
+        email: 'admin@test.local',
+        password: 'AdminPass123!',
+      })
+      .expect(200);
+
+    expect(loginRes.body.data.authMode).toBe('cookie');
+    expect(loginRes.body.data.accessToken).toBeUndefined();
+    expect(loginRes.body.data.refreshToken).toBeUndefined();
+
+    const authCookies = loginRes.headers['set-cookie'] as unknown as string[];
+    expect(
+      authCookies.some(
+        (c) => c.startsWith('eba_access_token=') && c.includes('HttpOnly'),
+      ),
+    ).toBe(true);
+    expect(
+      authCookies.some(
+        (c) => c.startsWith('eba_refresh_token=') && c.includes('HttpOnly'),
+      ),
+    ).toBe(true);
+
+    prismaMock.session.findUnique.mockResolvedValueOnce({
+      id: adminSessionId,
+      userId: adminId,
+      status: SessionStatus.ACTIVE,
+      expiresAt: new Date(Date.now() + 60_000),
+      lastActivityAt: new Date(),
+      user: {
+        id: adminId,
+        email: 'admin@test.local',
+        isSuperAdmin: true,
+        isEmailVerified: true,
+        status: UserStatus.ACTIVE,
+      },
+    });
+
+    const dashRes = await request(app.getHttpServer())
+      .get('/api/v1/admin/dashboard')
+      .set('Cookie', authCookies)
+      .expect(200);
+
+    expect(dashRes.body.success).toBe(true);
+    expect(dashRes.body.data.totalUsers).toBe(2);
   });
 });

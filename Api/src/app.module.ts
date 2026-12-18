@@ -4,6 +4,7 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { CommonModule } from './common/common.module';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { CsrfGuard } from './common/guards/csrf.guard';
 import { SuperAdminGuard } from './common/guards/super-admin.guard';
 import { ResponseTransformInterceptor } from './common/interceptors/response-transform.interceptor';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
@@ -100,6 +101,10 @@ import { UsersModule } from './modules/users/users.module';
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: CsrfGuard,
     },
     {
       provide: APP_GUARD,

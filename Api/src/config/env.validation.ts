@@ -10,6 +10,9 @@ export const envValidationSchema = Joi.object({
   FRONTEND_ORIGINS: Joi.string().default('http://localhost:4200'),
   FORCE_HTTPS: Joi.boolean().default(false),
   TRUST_PROXY: Joi.boolean().default(false),
+  COOKIE_SAMESITE: Joi.string().valid('lax', 'strict', 'none').default('lax'),
+  COOKIE_SECURE: Joi.boolean().optional(),
+  COOKIE_DOMAIN: Joi.string().allow('').default(''),
 
   DATABASE_URL: Joi.string().uri({ scheme: ['postgresql', 'postgres'] }).required(),
 

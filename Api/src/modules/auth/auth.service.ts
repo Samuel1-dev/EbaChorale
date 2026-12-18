@@ -587,6 +587,14 @@ export class AuthService {
     dto: RefreshTokenDto,
     meta: { requestId?: string; ipAddress?: string },
   ): Promise<AuthTokenResponse> {
+    if (!dto.refreshToken?.trim()) {
+      throw new AppException(
+        PublicErrorMessages.SESSION_INVALID,
+        HttpStatus.UNAUTHORIZED,
+        ErrorCode.SESSION_INVALID,
+      );
+    }
+
     const incomingHash = hashWithHmac(
       dto.refreshToken.trim(),
       this.tokenHmacSecret,
