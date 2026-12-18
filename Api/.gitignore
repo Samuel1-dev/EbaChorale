@@ -1,0 +1,26 @@
+# Dependencies
+/node_modules
+/dist
+/coverage
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+firebase-service-account.json
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Storage (local test/dev fallback)
+/storage-tmp
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

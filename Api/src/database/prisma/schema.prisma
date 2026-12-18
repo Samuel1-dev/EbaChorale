@@ -1,0 +1,1033 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  DISABLED
+}
+
+enum DeviceType {
+  ANDROID
+  IOS
+  WEB
+  UNKNOWN
+}
+
+enum SessionStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+  COMPROMISED
+}
+
+enum RefreshTokenStatus {
+  ACTIVE
+  USED
+  REVOKED
+}
+
+enum OtpPurpose {
+  EMAIL_VERIFICATION
+}
+
+enum ChoirCode {
+  FILS_D_ASAPH
+  ADONAI
+  MODERNE
+}
+
+enum ChoirRole {
+  PRESIDENT
+  TREASURER
+  SECRETARY
+  CONDUCTOR
+  SPIRITUAL_ADVISOR
+  MEMBER
+}
+
+enum MembershipStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  SUSPENDED
+  LEFT
+}
+
+enum FileCategory {
+  PROFILE_PHOTO
+  CHOIR_PHOTO
+  SONG_AUDIO
+  SONG_PHOTO
+  SONG_VIDEO
+  ANNOUNCEMENT_ATTACHMENT
+  ABSENCE_ATTACHMENT
+  OTHER
+}
+
+enum StorageDriver {
+  S3
+  LOCAL
+}
+
+enum EventStatus {
+  PLANNED
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum CulteProgramStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum RecurrenceFrequency {
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+}
+
+enum RehearsalStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+enum AbsenceCode {
+  SA
+  MNV
+  MV
+}
+
+enum AbsenceDeclarationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ContributionMode {
+  EXPECTED_PARTIAL_OR_FULL
+  FIXED_MANDATORY
+  FREE_PARTICIPATION
+}
+
+enum ContributionCampaignStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum AnnouncementPriority {
+  NORMAL
+  IMPORTANT
+  URGENT
+}
+
+enum NotificationType {
+  MEMBERSHIP_REQUEST
+  MEMBERSHIP_DECISION
+  ROLE_UPDATED
+  ANNOUNCEMENT
+  REHEARSAL_REMINDER
+  EVENT_REMINDER
+  CULTE_PUBLISHED
+  ABSENCE_DECISION
+  CONTRIBUTION_REMINDER
+  CONTRIBUTION_RECORDED
+  SYSTEM
+}
+
+// ============================================================================
+// STORAGE / FILES
+// ============================================================================
+
+model StoredFile {
+  id            String        @id @default(uuid()) @db.Uuid
+  objectKey     String        @unique @map("object_key")
+  originalName  String        @map("original_name")
+  mimeType      String        @map("mime_type")
+  sizeBytes     Int           @map("size_bytes")
+  category      FileCategory
+  storageDriver StorageDriver @default(S3) @map("storage_driver")
+  choirId       String?       @map("choir_id") @db.Uuid
+  uploadedById  String?       @map("uploaded_by_id") @db.Uuid
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  choir                    Choir?               @relation("ChoirUploadedFiles", fields: [choirId], references: [id], onDelete: SetNull)
+  uploadedBy               User?                @relation("UserUploadedFiles", fields: [uploadedById], references: [id], onDelete: SetNull)
+  userProfilePhotos        User[]               @relation("UserProfilePhoto")
+  choirPhotos              Choir[]              @relation("ChoirPhoto")
+  songAudios               Song[]               @relation("SongAudioFile")
+  songPhotos               Song[]               @relation("SongPhotoFile")
+  songVideos               Song[]               @relation("SongVideoFile")
+  repertoireSongAudios     RepertoireSong[]     @relation("RepertoireSongAudioFile")
+  repertoireSongPhotos     RepertoireSong[]     @relation("RepertoireSongPhotoFile")
+  repertoireSongVideos     RepertoireSong[]     @relation("RepertoireSongVideoFile")
+  announcementAttachments  Announcement[]       @relation("AnnouncementAttachment")
+  absenceAttachments       AbsenceDeclaration[] @relation("AbsenceAttachment")
+
+  @@index([choirId, category])
+  @@index([uploadedById])
+  @@map("stored_files")
+}
+
+// ============================================================================
+// USERS, AUTH & SESSIONS
+// ============================================================================
+
+model User {
+  id                  String     @id @default(uuid()) @db.Uuid
+  firstName           String     @map("first_name")
+  lastName            String     @map("last_name")
+  email               String     @unique
+  phone               String
+  gender              Gender
+  passwordHash        String     @map("password_hash")
+  profilePhotoFileId  String?    @map("profile_photo_file_id") @db.Uuid
+  isEmailVerified     Boolean    @default(false) @map("is_email_verified")
+  emailVerifiedAt     DateTime?  @map("email_verified_at")
+  isSuperAdmin        Boolean    @default(false) @map("is_super_admin")
+  status              UserStatus @default(PENDING_VERIFICATION)
+  failedLoginAttempts Int        @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime?  @map("locked_until")
+  lastLoginAt         DateTime?  @map("last_login_at")
+  createdAt           DateTime   @default(now()) @map("created_at")
+  updatedAt           DateTime   @updatedAt @map("updated_at")
+
+  profilePhoto            StoredFile?              @relation("UserProfilePhoto", fields: [profilePhotoFileId], references: [id], onDelete: SetNull)
+  uploadedFiles           StoredFile[]             @relation("UserUploadedFiles")
+  otpCodes                EmailOtpCode[]
+  passwordResetTokens     PasswordResetToken[]
+  sessions                Session[]
+  memberships             ChoirMembership[]        @relation("UserMemberships")
+  reviewedMemberships     ChoirMembership[]        @relation("ReviewedMemberships")
+  createdThemes           Theme[]                  @relation("ThemeCreator")
+  createdMusicTypes       MusicType[]              @relation("MusicTypeCreator")
+  createdSongTemplates    SongTemplate[]           @relation("SongTemplateCreator")
+  createdSongs            Song[]                   @relation("SongCreator")
+  createdRepertoires      Repertoire[]             @relation("RepertoireCreator")
+  addedRepertoireSongs    RepertoireSong[]         @relation("RepertoireSongAdder")
+  createdEvents           Event[]                  @relation("EventCreator")
+  createdCulteTemplates   CulteRubricTemplate[]    @relation("CulteRubricTemplateCreator")
+  createdCultePrograms    CulteProgram[]           @relation("CulteProgramCreator")
+  addedCulteItems         CulteProgramItem[]       @relation("CulteProgramItemAdder")
+  createdSchedules        RehearsalSchedule[]      @relation("ScheduleCreator")
+  createdRehearsals       Rehearsal[]              @relation("RehearsalCreator")
+  markedAttendances       AttendanceRecord[]       @relation("AttendanceMarker")
+  decidedAbsences         AbsenceDeclaration[]     @relation("AbsenceDecider")
+  absenceDecisionActions  AbsenceDecisionHistory[] @relation("AbsenceDecisionActor")
+  createdContributions    ContributionCampaign[]   @relation("ContributionCreator")
+  recordedPayments        ContributionPayment[]    @relation("PaymentRecorder")
+  publishedAnnouncements  Announcement[]           @relation("AnnouncementPublisher")
+  deviceTokens            DeviceToken[]
+  notificationPreferences NotificationPreference[]
+  notifications           Notification[]
+  auditLogs               AuditLog[]               @relation("AuditActor")
+
+  @@index([status])
+  @@index([isSuperAdmin])
+  @@map("users")
+}
+
+model EmailOtpCode {
+  id            String     @id @default(uuid()) @db.Uuid
+  userId        String     @map("user_id") @db.Uuid
+  codeHash      String     @map("code_hash")
+  purpose       OtpPurpose @default(EMAIL_VERIFICATION)
+  attempts      Int        @default(0)
+  maxAttempts   Int        @default(5) @map("max_attempts")
+  expiresAt     DateTime   @map("expires_at")
+  consumedAt    DateTime?  @map("consumed_at")
+  invalidatedAt DateTime?  @map("invalidated_at")
+  createdAt     DateTime   @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+  @@index([expiresAt])
+  @@map("email_otp_codes")
+}
+
+model PasswordResetToken {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash")
+  expiresAt     DateTime  @map("expires_at")
+  consumedAt    DateTime? @map("consumed_at")
+  invalidatedAt DateTime? @map("invalidated_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model Session {
+  id               String        @id @default(uuid()) @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  familyId         String        @map("family_id") @db.Uuid
+  refreshTokenHash String        @unique @map("refresh_token_hash")
+  deviceType       DeviceType    @default(UNKNOWN) @map("device_type")
+  deviceInfo       String?       @map("device_info")
+  ipAddress        String?       @map("ip_address")
+  status           SessionStatus @default(ACTIVE)
+  revokedReason    String?       @map("revoked_reason")
+  revokedAt        DateTime?     @map("revoked_at")
+  lastActivityAt   DateTime      @default(now()) @map("last_activity_at")
+  expiresAt        DateTime      @map("expires_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenHistory RefreshTokenRecord[]
+  deviceTokens        DeviceToken[]
+
+  @@index([userId, status])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model RefreshTokenRecord {
+  id        String             @id @default(uuid()) @db.Uuid
+  sessionId String             @map("session_id") @db.Uuid
+  familyId  String             @map("family_id") @db.Uuid
+  tokenHash String             @unique @map("token_hash")
+  status    RefreshTokenStatus @default(ACTIVE)
+  expiresAt DateTime           @map("expires_at")
+  usedAt    DateTime?          @map("used_at")
+  revokedAt DateTime?          @map("revoked_at")
+  createdAt DateTime           @default(now()) @map("created_at")
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, status])
+  @@index([familyId])
+  @@map("refresh_token_records")
+}
+
+// ============================================================================
+// CHORALES, ROLES & MEMBERSHIPS
+// ============================================================================
+
+model Choir {
+  id          String    @id @default(uuid()) @db.Uuid
+  code        ChoirCode @unique
+  name        String    @unique
+  description String?
+  photoFileId String?   @map("photo_file_id") @db.Uuid
+  settings    Json      @default("{}")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  photoFile               StoredFile?              @relation("ChoirPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  uploadedFiles           StoredFile[]             @relation("ChoirUploadedFiles")
+  rolePermissions         ChoirRolePermission[]
+  memberships             ChoirMembership[]
+  themes                  Theme[]
+  musicTypes              MusicType[]
+  songTemplates           SongTemplate[]
+  songs                   Song[]
+  repertoires             Repertoire[]
+  repertoireSongs         RepertoireSong[]
+  events                  Event[]
+  eventRubrics            EventRubric[]
+  eventProgramItems       EventProgramItem[]
+  culteRubricTemplates    CulteRubricTemplate[]
+  cultePrograms           CulteProgram[]
+  culteProgramRubrics     CulteProgramRubric[]
+  culteProgramItems       CulteProgramItem[]
+  rehearsalSchedules      RehearsalSchedule[]
+  rehearsals              Rehearsal[]
+  attendanceRecords       AttendanceRecord[]
+  absenceDeclarations     AbsenceDeclaration[]
+  absenceDecisionHistory  AbsenceDecisionHistory[]
+  contributionCampaigns   ContributionCampaign[]
+  contributionPayments    ContributionPayment[]
+  announcements           Announcement[]
+  notificationPreferences NotificationPreference[]
+  notifications           Notification[]
+  auditLogs               AuditLog[]
+
+  @@map("choirs")
+}
+
+model ChoirRolePermission {
+  id         String    @id @default(uuid()) @db.Uuid
+  choirId    String    @map("choir_id") @db.Uuid
+  role       ChoirRole
+  permission String
+  isGranted  Boolean   @default(true) @map("is_granted")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  choir Choir @relation(fields: [choirId], references: [id], onDelete: Cascade)
+
+  @@unique([choirId, role, permission])
+  @@index([choirId, role])
+  @@map("choir_role_permissions")
+}
+
+model ChoirMembership {
+  id                 String           @id @default(uuid()) @db.Uuid
+  userId             String?          @map("user_id") @db.Uuid
+  choirId            String           @map("choir_id") @db.Uuid
+  memberNameSnapshot String           @map("member_name_snapshot")
+  role               ChoirRole        @default(MEMBER)
+  status             MembershipStatus @default(PENDING)
+  voicePart          String?          @map("voice_part")
+  bio                String?
+  joinedAt           DateTime?        @map("joined_at")
+  requestedAt        DateTime         @default(now()) @map("requested_at")
+  reviewedById       String?          @map("reviewed_by_id") @db.Uuid
+  reviewedAt         DateTime?        @map("reviewed_at")
+  rejectionReason    String?          @map("rejection_reason")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  user                 User?                  @relation("UserMemberships", fields: [userId], references: [id], onDelete: SetNull)
+  choir                Choir                  @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  reviewedBy           User?                  @relation("ReviewedMemberships", fields: [reviewedById], references: [id], onDelete: SetNull)
+  attendanceRecords    AttendanceRecord[]
+  absenceDeclarations  AbsenceDeclaration[]
+  contributionPayments ContributionPayment[]
+
+  @@unique([userId, choirId])
+  @@index([choirId, status])
+  @@index([choirId, role])
+  @@index([userId])
+  @@map("choir_memberships")
+}
+
+// ============================================================================
+// MUSICAL LIBRARY (THEMES, TYPES, TEMPLATES, SONGS, REPERTOIRES)
+// ============================================================================
+
+model Theme {
+  id          String   @id @default(uuid()) @db.Uuid
+  choirId     String   @map("choir_id") @db.Uuid
+  name        String
+  description String?
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  choir      Choir       @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  createdBy  User?       @relation("ThemeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  musicTypes MusicType[]
+
+  @@unique([choirId, name])
+  @@index([choirId])
+  @@map("themes")
+}
+
+model MusicType {
+  id          String   @id @default(uuid()) @db.Uuid
+  choirId     String   @map("choir_id") @db.Uuid
+  themeId     String   @map("theme_id") @db.Uuid
+  name        String
+  description String?
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  choir       Choir        @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  theme       Theme        @relation(fields: [themeId], references: [id], onDelete: Restrict)
+  createdBy   User?        @relation("MusicTypeCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  repertoires Repertoire[]
+
+  @@unique([choirId, themeId, name])
+  @@index([choirId, themeId])
+  @@map("music_types")
+}
+
+model SongTemplate {
+  id           String   @id @default(uuid()) @db.Uuid
+  choirId      String?  @map("choir_id") @db.Uuid
+  name         String
+  description  String?
+  isSystem     Boolean  @default(false) @map("is_system")
+  isDefault    Boolean  @default(false) @map("is_default")
+  fieldsSchema Json     @default("[]") @map("fields_schema")
+  createdById  String?  @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  choir     Choir? @relation(fields: [choirId], references: [id], onDelete: Cascade)
+  createdBy User?  @relation("SongTemplateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  songs     Song[]
+
+  @@index([choirId])
+  @@map("song_templates")
+}
+
+model Song {
+  id           String   @id @default(uuid()) @db.Uuid
+  choirId      String   @map("choir_id") @db.Uuid
+  templateId   String?  @map("template_id") @db.Uuid
+  title        String
+  composer     String?
+  isKnown      Boolean  @default(true) @map("is_known")
+  lyrics       String?
+  audioFileId  String?  @map("audio_file_id") @db.Uuid
+  photoFileId  String?  @map("photo_file_id") @db.Uuid
+  videoFileId  String?  @map("video_file_id") @db.Uuid
+  customFields Json     @default("{}") @map("custom_fields")
+  createdById  String?  @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  choir             Choir              @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  template          SongTemplate?      @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  audioFile         StoredFile?        @relation("SongAudioFile", fields: [audioFileId], references: [id], onDelete: SetNull)
+  photoFile         StoredFile?        @relation("SongPhotoFile", fields: [photoFileId], references: [id], onDelete: SetNull)
+  videoFile         StoredFile?        @relation("SongVideoFile", fields: [videoFileId], references: [id], onDelete: SetNull)
+  createdBy         User?              @relation("SongCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  repertoireCopies  RepertoireSong[]
+  eventProgramItems EventProgramItem[]
+  culteProgramItems CulteProgramItem[]
+
+  @@index([choirId, title])
+  @@index([choirId, isKnown])
+  @@map("songs")
+}
+
+model Repertoire {
+  id                  String   @id @default(uuid()) @db.Uuid
+  choirId             String   @map("choir_id") @db.Uuid
+  typeId              String   @map("type_id") @db.Uuid
+  name                String
+  description         String?
+  scale               String?
+  lead                String?
+  chorus              String?
+  modulations         String?
+  observations        String?
+  customMusicalFields Json     @default("{}") @map("custom_musical_fields")
+  createdById         String?  @map("created_by_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  choir             Choir              @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  type              MusicType          @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  createdBy         User?              @relation("RepertoireCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  songs             RepertoireSong[]
+  eventProgramItems EventProgramItem[]
+  culteProgramItems CulteProgramItem[]
+
+  @@index([choirId, typeId])
+  @@map("repertoires")
+}
+
+model RepertoireSong {
+  id           String   @id @default(uuid()) @db.Uuid
+  choirId      String   @map("choir_id") @db.Uuid
+  repertoireId String   @map("repertoire_id") @db.Uuid
+  sourceSongId String?  @map("source_song_id") @db.Uuid
+  title        String
+  composer     String?
+  isKnown      Boolean  @default(true) @map("is_known")
+  lyrics       String?
+  audioFileId  String?  @map("audio_file_id") @db.Uuid
+  photoFileId  String?  @map("photo_file_id") @db.Uuid
+  videoFileId  String?  @map("video_file_id") @db.Uuid
+  customFields Json     @default("{}") @map("custom_fields")
+  scale        String?
+  lead         String?
+  chorus       String?
+  modulations  String?
+  observations String?
+  position     Int      @default(0)
+  addedById    String?  @map("added_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  choir             Choir              @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  repertoire        Repertoire         @relation(fields: [repertoireId], references: [id], onDelete: Cascade)
+  sourceSong        Song?              @relation(fields: [sourceSongId], references: [id], onDelete: SetNull)
+  audioFile         StoredFile?        @relation("RepertoireSongAudioFile", fields: [audioFileId], references: [id], onDelete: SetNull)
+  photoFile         StoredFile?        @relation("RepertoireSongPhotoFile", fields: [photoFileId], references: [id], onDelete: SetNull)
+  videoFile         StoredFile?        @relation("RepertoireSongVideoFile", fields: [videoFileId], references: [id], onDelete: SetNull)
+  addedBy           User?              @relation("RepertoireSongAdder", fields: [addedById], references: [id], onDelete: SetNull)
+  eventProgramItems EventProgramItem[]
+  culteProgramItems CulteProgramItem[]
+
+  @@index([choirId, repertoireId, position])
+  @@index([sourceSongId])
+  @@map("repertoire_songs")
+}
+
+// ============================================================================
+// EVENTS & CULTES
+// ============================================================================
+
+model Event {
+  id          String      @id @default(uuid()) @db.Uuid
+  choirId     String      @map("choir_id") @db.Uuid
+  title       String
+  description String?
+  location    String?
+  startsAt    DateTime    @map("starts_at")
+  endsAt      DateTime?   @map("ends_at")
+  status      EventStatus @default(PLANNED)
+  isDeleted   Boolean     @default(false) @map("is_deleted")
+  deletedAt   DateTime?   @map("deleted_at")
+  createdById String?     @map("created_by_id") @db.Uuid
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  choir        Choir              @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  createdBy    User?              @relation("EventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  rubrics      EventRubric[]
+  programItems EventProgramItem[]
+
+  @@index([choirId, isDeleted, startsAt])
+  @@map("events")
+}
+
+model EventRubric {
+  id          String   @id @default(uuid()) @db.Uuid
+  choirId     String   @map("choir_id") @db.Uuid
+  eventId     String   @map("event_id") @db.Uuid
+  title       String
+  description String?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  choir        Choir              @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  event        Event              @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  programItems EventProgramItem[]
+
+  @@index([choirId, eventId, position])
+  @@map("event_rubrics")
+}
+
+model EventProgramItem {
+  id                  String   @id @default(uuid()) @db.Uuid
+  choirId             String   @map("choir_id") @db.Uuid
+  eventId             String   @map("event_id") @db.Uuid
+  eventRubricId       String   @map("event_rubric_id") @db.Uuid
+  repertoireId        String?  @map("repertoire_id") @db.Uuid
+  repertoireSongId    String?  @map("repertoire_song_id") @db.Uuid
+  songId              String?  @map("song_id") @db.Uuid
+  eventTitleSnapshot  String   @map("event_title_snapshot")
+  eventDateSnapshot   DateTime @map("event_date_snapshot")
+  rubricTitleSnapshot String   @map("rubric_title_snapshot")
+  titleSnapshot       String   @map("title_snapshot")
+  lyricsSnapshot      String?  @map("lyrics_snapshot")
+  musicalInfoSnapshot Json     @default("{}") @map("musical_info_snapshot")
+  position            Int      @default(0)
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  choir          Choir           @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  event          Event           @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  eventRubric    EventRubric     @relation(fields: [eventRubricId], references: [id], onDelete: Restrict)
+  repertoire     Repertoire?     @relation(fields: [repertoireId], references: [id], onDelete: SetNull)
+  repertoireSong RepertoireSong? @relation(fields: [repertoireSongId], references: [id], onDelete: SetNull)
+  song           Song?           @relation(fields: [songId], references: [id], onDelete: SetNull)
+
+  @@index([choirId, eventId, eventRubricId, position])
+  @@map("event_program_items")
+}
+
+model CulteRubricTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  choirId     String   @map("choir_id") @db.Uuid
+  title       String
+  description String?
+  position    Int      @default(0)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  choir               Choir                @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  createdBy           User?                @relation("CulteRubricTemplateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  culteProgramRubrics CulteProgramRubric[]
+
+  @@index([choirId, isActive, position])
+  @@map("culte_rubric_templates")
+}
+
+model CulteProgram {
+  id          String             @id @default(uuid()) @db.Uuid
+  choirId     String             @map("choir_id") @db.Uuid
+  title       String
+  culteDate   DateTime           @map("culte_date")
+  location    String?
+  notes       String?
+  status      CulteProgramStatus @default(DRAFT)
+  createdById String?            @map("created_by_id") @db.Uuid
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+
+  choir     Choir                @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  createdBy User?                @relation("CulteProgramCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  rubrics   CulteProgramRubric[]
+  items     CulteProgramItem[]
+
+  @@index([choirId, culteDate])
+  @@map("culte_programs")
+}
+
+model CulteProgramRubric {
+  id               String   @id @default(uuid()) @db.Uuid
+  choirId          String   @map("choir_id") @db.Uuid
+  culteProgramId   String   @map("culte_program_id") @db.Uuid
+  sourceTemplateId String?  @map("source_template_id") @db.Uuid
+  title            String
+  description      String?
+  position         Int      @default(0)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  choir          Choir                @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  culteProgram   CulteProgram         @relation(fields: [culteProgramId], references: [id], onDelete: Cascade)
+  sourceTemplate CulteRubricTemplate? @relation(fields: [sourceTemplateId], references: [id], onDelete: SetNull)
+  items          CulteProgramItem[]
+
+  @@index([choirId, culteProgramId, position])
+  @@map("culte_program_rubrics")
+}
+
+model CulteProgramItem {
+  id                   String   @id @default(uuid()) @db.Uuid
+  choirId              String   @map("choir_id") @db.Uuid
+  culteProgramId       String   @map("culte_program_id") @db.Uuid
+  culteProgramRubricId String   @map("culte_program_rubric_id") @db.Uuid
+  repertoireId         String?  @map("repertoire_id") @db.Uuid
+  repertoireSongId     String?  @map("repertoire_song_id") @db.Uuid
+  songId               String?  @map("song_id") @db.Uuid
+  titleSnapshot        String   @map("title_snapshot")
+  musicalInfoSnapshot  Json     @default("{}") @map("musical_info_snapshot")
+  position             Int      @default(0)
+  addedById            String?  @map("added_by_id") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  choir              Choir              @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  culteProgram       CulteProgram       @relation(fields: [culteProgramId], references: [id], onDelete: Cascade)
+  culteProgramRubric CulteProgramRubric @relation(fields: [culteProgramRubricId], references: [id], onDelete: Cascade)
+  repertoire         Repertoire?        @relation(fields: [repertoireId], references: [id], onDelete: SetNull)
+  repertoireSong     RepertoireSong?    @relation(fields: [repertoireSongId], references: [id], onDelete: SetNull)
+  song               Song?              @relation(fields: [songId], references: [id], onDelete: SetNull)
+  addedBy            User?              @relation("CulteProgramItemAdder", fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@index([choirId, culteProgramId, culteProgramRubricId, position])
+  @@map("culte_program_items")
+}
+
+// ============================================================================
+// REHEARSALS & ATTENDANCE
+// ============================================================================
+
+model RehearsalSchedule {
+  id             String              @id @default(uuid()) @db.Uuid
+  choirId        String              @map("choir_id") @db.Uuid
+  title          String
+  description    String?
+  dayOfWeek      Int                 @map("day_of_week")
+  startTime      String              @map("start_time")
+  endTime        String              @map("end_time")
+  location       String?
+  frequency      RecurrenceFrequency @default(WEEKLY)
+  startsOn       DateTime            @map("starts_on")
+  endsOn         DateTime?           @map("ends_on")
+  isActive       Boolean             @default(true) @map("is_active")
+  createdById    String?             @map("created_by_id") @db.Uuid
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  choir      Choir       @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  createdBy  User?       @relation("ScheduleCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  rehearsals Rehearsal[]
+
+  @@index([choirId, isActive])
+  @@map("rehearsal_schedules")
+}
+
+model Rehearsal {
+  id          String          @id @default(uuid()) @db.Uuid
+  choirId     String          @map("choir_id") @db.Uuid
+  scheduleId  String?         @map("schedule_id") @db.Uuid
+  title       String
+  description String?
+  location    String?
+  startsAt    DateTime        @map("starts_at")
+  endsAt      DateTime        @map("ends_at")
+  isManual    Boolean         @default(true) @map("is_manual")
+  status      RehearsalStatus @default(SCHEDULED)
+  createdById String?         @map("created_by_id") @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  choir               Choir                @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  schedule            RehearsalSchedule?   @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  createdBy           User?                @relation("RehearsalCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  attendanceRecords   AttendanceRecord[]
+  absenceDeclarations AbsenceDeclaration[]
+
+  @@index([choirId, startsAt])
+  @@map("rehearsals")
+}
+
+model AttendanceRecord {
+  id           String           @id @default(uuid()) @db.Uuid
+  choirId      String           @map("choir_id") @db.Uuid
+  rehearsalId  String           @map("rehearsal_id") @db.Uuid
+  membershipId String           @map("membership_id") @db.Uuid
+  status       AttendanceStatus
+  absenceCode  AbsenceCode?     @map("absence_code")
+  isJustified  Boolean          @default(false) @map("is_justified")
+  reason       String?
+  markedById   String?          @map("marked_by_id") @db.Uuid
+  markedAt     DateTime         @default(now()) @map("marked_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  choir            Choir                    @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  rehearsal        Rehearsal                @relation(fields: [rehearsalId], references: [id], onDelete: Restrict)
+  membership       ChoirMembership          @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  markedBy         User?                    @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: SetNull)
+  decisionHistory  AbsenceDecisionHistory[]
+
+  @@unique([rehearsalId, membershipId])
+  @@index([choirId, membershipId])
+  @@index([choirId, rehearsalId, status])
+  @@map("attendance_records")
+}
+
+model AbsenceDeclaration {
+  id               String                   @id @default(uuid()) @db.Uuid
+  choirId          String                   @map("choir_id") @db.Uuid
+  rehearsalId      String                   @map("rehearsal_id") @db.Uuid
+  membershipId     String                   @map("membership_id") @db.Uuid
+  reason           String
+  attachmentFileId String?                  @map("attachment_file_id") @db.Uuid
+  status           AbsenceDeclarationStatus @default(PENDING)
+  assignedCode     AbsenceCode              @default(SA) @map("assigned_code")
+  decisionComment  String?                  @map("decision_comment")
+  decidedById      String?                  @map("decided_by_id") @db.Uuid
+  decidedAt        DateTime?                @map("decided_at")
+  createdAt        DateTime                 @default(now()) @map("created_at")
+  updatedAt        DateTime                 @updatedAt @map("updated_at")
+
+  choir           Choir                    @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  rehearsal       Rehearsal                @relation(fields: [rehearsalId], references: [id], onDelete: Restrict)
+  membership      ChoirMembership          @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  attachmentFile  StoredFile?              @relation("AbsenceAttachment", fields: [attachmentFileId], references: [id], onDelete: SetNull)
+  decidedBy       User?                    @relation("AbsenceDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decisionHistory AbsenceDecisionHistory[]
+
+  @@unique([rehearsalId, membershipId])
+  @@index([choirId, status])
+  @@map("absence_declarations")
+}
+
+model AbsenceDecisionHistory {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  choirId            String                    @map("choir_id") @db.Uuid
+  declarationId      String?                   @map("declaration_id") @db.Uuid
+  attendanceRecordId String?                   @map("attendance_record_id") @db.Uuid
+  previousStatus     AbsenceDeclarationStatus? @map("previous_status")
+  newStatus          AbsenceDeclarationStatus  @map("new_status")
+  previousCode       AbsenceCode?              @map("previous_code")
+  newCode            AbsenceCode               @map("new_code")
+  comment            String?
+  actorId            String?                   @map("actor_id") @db.Uuid
+  createdAt          DateTime                  @default(now()) @map("created_at")
+
+  choir            Choir               @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  declaration      AbsenceDeclaration? @relation(fields: [declarationId], references: [id], onDelete: SetNull)
+  attendanceRecord AttendanceRecord?   @relation(fields: [attendanceRecordId], references: [id], onDelete: SetNull)
+  actor            User?               @relation("AbsenceDecisionActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([choirId, declarationId, createdAt])
+  @@map("absence_decision_history")
+}
+
+// ============================================================================
+// CONTRIBUTIONS & ANNOUNCEMENTS
+// ============================================================================
+
+model ContributionCampaign {
+  id             String                     @id @default(uuid()) @db.Uuid
+  choirId        String                     @map("choir_id") @db.Uuid
+  title          String
+  description    String?
+  mode           ContributionMode
+  expectedAmount Decimal?                   @map("expected_amount") @db.Decimal(12, 2)
+  currency       String                     @default("XOF")
+  dueDate        DateTime?                  @map("due_date")
+  status         ContributionCampaignStatus @default(OPEN)
+  createdById    String?                    @map("created_by_id") @db.Uuid
+  createdAt      DateTime                   @default(now()) @map("created_at")
+  updatedAt      DateTime                   @updatedAt @map("updated_at")
+
+  choir     Choir                 @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  createdBy User?                 @relation("ContributionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  payments  ContributionPayment[]
+
+  @@index([choirId, status])
+  @@map("contribution_campaigns")
+}
+
+model ContributionPayment {
+  id            String   @id @default(uuid()) @db.Uuid
+  choirId       String   @map("choir_id") @db.Uuid
+  campaignId    String   @map("campaign_id") @db.Uuid
+  membershipId  String   @map("membership_id") @db.Uuid
+  amount        Decimal  @db.Decimal(12, 2)
+  paymentMethod String?  @map("payment_method")
+  reference     String?
+  notes         String?
+  recordedById  String?  @map("recorded_by_id") @db.Uuid
+  paidAt        DateTime @default(now()) @map("paid_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  choir      Choir                @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  campaign   ContributionCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  membership ChoirMembership      @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  recordedBy User?                @relation("PaymentRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([choirId, campaignId])
+  @@index([choirId, membershipId])
+  @@map("contribution_payments")
+}
+
+model Announcement {
+  id               String               @id @default(uuid()) @db.Uuid
+  choirId          String               @map("choir_id") @db.Uuid
+  title            String
+  content          String
+  priority         AnnouncementPriority @default(NORMAL)
+  attachmentFileId String?              @map("attachment_file_id") @db.Uuid
+  publishedById    String?              @map("published_by_id") @db.Uuid
+  publishedAt      DateTime             @default(now()) @map("published_at")
+  isPinned         Boolean              @default(false) @map("is_pinned")
+  isArchived       Boolean              @default(false) @map("is_archived")
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+
+  choir          Choir       @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  attachmentFile StoredFile? @relation("AnnouncementAttachment", fields: [attachmentFileId], references: [id], onDelete: SetNull)
+  publishedBy    User?       @relation("AnnouncementPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+
+  @@index([choirId, isArchived, isPinned, publishedAt])
+  @@map("announcements")
+}
+
+// ============================================================================
+// NOTIFICATIONS & AUDIT
+// ============================================================================
+
+model DeviceToken {
+  id         String     @id @default(uuid()) @db.Uuid
+  userId     String     @map("user_id") @db.Uuid
+  sessionId  String?    @map("session_id") @db.Uuid
+  token      String     @unique
+  platform   DeviceType @default(ANDROID)
+  isActive   Boolean    @default(true) @map("is_active")
+  lastUsedAt DateTime   @default(now()) @map("last_used_at")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isActive])
+  @@map("device_tokens")
+}
+
+model NotificationPreference {
+  id                   String   @id @default(uuid()) @db.Uuid
+  userId               String   @map("user_id") @db.Uuid
+  choirId              String?  @map("choir_id") @db.Uuid
+  announcementsEnabled Boolean  @default(true) @map("announcements_enabled")
+  rehearsalsEnabled    Boolean  @default(true) @map("rehearsals_enabled")
+  eventsEnabled        Boolean  @default(true) @map("events_enabled")
+  cultesEnabled        Boolean  @default(true) @map("cultes_enabled")
+  contributionsEnabled Boolean  @default(true) @map("contributions_enabled")
+  attendanceEnabled    Boolean  @default(true) @map("attendance_enabled")
+  pushEnabled          Boolean  @default(true) @map("push_enabled")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  choir Choir? @relation(fields: [choirId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, choirId])
+  @@map("notification_preferences")
+}
+
+model Notification {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  choirId    String?          @map("choir_id") @db.Uuid
+  type       NotificationType
+  title      String
+  body       String
+  data       Json             @default("{}")
+  isRead     Boolean          @default(false) @map("is_read")
+  readAt     DateTime?        @map("read_at")
+  sentPushAt DateTime?        @map("sent_push_at")
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  choir Choir? @relation(fields: [choirId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([choirId, createdAt])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  requestId   String?  @map("request_id")
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  choirId     String?  @map("choir_id") @db.Uuid
+  action      String
+  targetType  String   @map("target_type")
+  targetId    String?  @map("target_id")
+  metadata    Json     @default("{}")
+  ipAddress   String?  @map("ip_address")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  actor User?  @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  choir Choir? @relation(fields: [choirId], references: [id], onDelete: SetNull)
+
+  @@index([choirId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}

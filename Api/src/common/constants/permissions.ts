@@ -1,0 +1,113 @@
+import { ChoirRole } from '@prisma/client';
+
+export const ChoirPermission = {
+  // Chorale & Membres
+  CHOIR_READ: 'CHOIR_READ',
+  CHOIR_UPDATE: 'CHOIR_UPDATE',
+  CHOIR_PHOTO_UPDATE: 'CHOIR_PHOTO_UPDATE',
+  MEMBER_READ: 'MEMBER_READ',
+  MEMBERSHIP_MANAGE: 'MEMBERSHIP_MANAGE',
+  ROLE_ASSIGN: 'ROLE_ASSIGN',
+
+  // Bibliothèque musicale
+  MUSIC_READ: 'MUSIC_READ',
+  THEME_WRITE: 'THEME_WRITE',
+  TYPE_WRITE: 'TYPE_WRITE',
+  SONG_WRITE: 'SONG_WRITE',
+  SONG_TEMPLATE_WRITE: 'SONG_TEMPLATE_WRITE',
+  REPERTOIRE_WRITE: 'REPERTOIRE_WRITE',
+
+  // Événements & Cultes
+  EVENT_READ: 'EVENT_READ',
+  EVENT_WRITE: 'EVENT_WRITE',
+  EVENT_PROGRAM_WRITE: 'EVENT_PROGRAM_WRITE',
+  CULTE_READ: 'CULTE_READ',
+  CULTE_WRITE: 'CULTE_WRITE',
+  CULTE_RUBRIC_WRITE: 'CULTE_RUBRIC_WRITE',
+  CULTE_PROGRAM_WRITE: 'CULTE_PROGRAM_WRITE',
+
+  // Répétitions & Présences
+  REHEARSAL_READ: 'REHEARSAL_READ',
+  REHEARSAL_WRITE: 'REHEARSAL_WRITE',
+  ATTENDANCE_READ: 'ATTENDANCE_READ',
+  ATTENDANCE_WRITE: 'ATTENDANCE_WRITE',
+  ATTENDANCE_VALIDATE: 'ATTENDANCE_VALIDATE',
+
+  // Cotisations
+  CONTRIBUTION_READ: 'CONTRIBUTION_READ',
+  CONTRIBUTION_MANAGE: 'CONTRIBUTION_MANAGE',
+  PAYMENT_RECORD: 'PAYMENT_RECORD',
+
+  // Annonces
+  ANNOUNCEMENT_READ: 'ANNOUNCEMENT_READ',
+  ANNOUNCEMENT_WRITE: 'ANNOUNCEMENT_WRITE',
+
+  // Statistiques & Fichiers
+  STATS_ACTIVITY_READ: 'STATS_ACTIVITY_READ',
+  STATS_ATTENDANCE_READ: 'STATS_ATTENDANCE_READ',
+  STATS_FINANCE_READ: 'STATS_FINANCE_READ',
+  FILE_UPLOAD: 'FILE_UPLOAD',
+} as const;
+
+export type ChoirPermissionType =
+  (typeof ChoirPermission)[keyof typeof ChoirPermission];
+
+export const ALL_CHOIR_PERMISSIONS: ChoirPermissionType[] =
+  Object.values(ChoirPermission);
+
+const MEMBER_BASE_PERMISSIONS: ChoirPermissionType[] = [
+  ChoirPermission.CHOIR_READ,
+  ChoirPermission.MEMBER_READ,
+  ChoirPermission.MUSIC_READ,
+  ChoirPermission.EVENT_READ,
+  ChoirPermission.CULTE_READ,
+  ChoirPermission.REHEARSAL_READ,
+  ChoirPermission.ATTENDANCE_READ,
+  ChoirPermission.CONTRIBUTION_READ,
+  ChoirPermission.ANNOUNCEMENT_READ,
+  ChoirPermission.STATS_ACTIVITY_READ,
+  ChoirPermission.FILE_UPLOAD,
+];
+
+const LEADER_COMMON_PERMISSIONS: ChoirPermissionType[] = [
+  ...MEMBER_BASE_PERMISSIONS,
+  ChoirPermission.ANNOUNCEMENT_WRITE,
+];
+
+export const DEFAULT_ROLE_PERMISSIONS: Record<ChoirRole, ChoirPermissionType[]> = {
+  [ChoirRole.PRESIDENT]: [...ALL_CHOIR_PERMISSIONS],
+  [ChoirRole.CONDUCTOR]: [
+    ...LEADER_COMMON_PERMISSIONS,
+    ChoirPermission.THEME_WRITE,
+    ChoirPermission.TYPE_WRITE,
+    ChoirPermission.SONG_WRITE,
+    ChoirPermission.SONG_TEMPLATE_WRITE,
+    ChoirPermission.REPERTOIRE_WRITE,
+    ChoirPermission.EVENT_PROGRAM_WRITE,
+    ChoirPermission.CULTE_RUBRIC_WRITE,
+    ChoirPermission.CULTE_PROGRAM_WRITE,
+    ChoirPermission.REHEARSAL_WRITE,
+    ChoirPermission.ATTENDANCE_WRITE,
+    ChoirPermission.STATS_ATTENDANCE_READ,
+  ],
+  [ChoirRole.TREASURER]: [
+    ...LEADER_COMMON_PERMISSIONS,
+    ChoirPermission.CONTRIBUTION_MANAGE,
+    ChoirPermission.PAYMENT_RECORD,
+    ChoirPermission.STATS_FINANCE_READ,
+    ChoirPermission.STATS_ATTENDANCE_READ,
+  ],
+  [ChoirRole.SECRETARY]: [
+    ...LEADER_COMMON_PERMISSIONS,
+    ChoirPermission.EVENT_WRITE,
+    ChoirPermission.EVENT_PROGRAM_WRITE,
+    ChoirPermission.REHEARSAL_WRITE,
+    ChoirPermission.ATTENDANCE_WRITE,
+    ChoirPermission.STATS_ATTENDANCE_READ,
+  ],
+  [ChoirRole.SPIRITUAL_ADVISOR]: [
+    ...LEADER_COMMON_PERMISSIONS,
+    ChoirPermission.STATS_ATTENDANCE_READ,
+  ],
+  [ChoirRole.MEMBER]: [...MEMBER_BASE_PERMISSIONS],
+};
