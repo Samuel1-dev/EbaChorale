@@ -1,7 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { UserStatus } from '@prisma/client';
+import {
+  ChoirRole,
+  Gender,
+  MembershipStatus,
+  UserStatus,
+} from '@prisma/client';
 import {
   IsBoolean,
+  IsEnum,
   IsIn,
   IsNotEmpty,
   IsObject,
@@ -23,6 +29,49 @@ export class AdminUpdateUserStatusDto {
   @ApiProperty({ enum: [UserStatus.ACTIVE, UserStatus.DISABLED] })
   @IsIn([UserStatus.ACTIVE, UserStatus.DISABLED])
   status!: UserStatus;
+}
+
+export class AdminUpdateUserProfileDto {
+  @ApiPropertyOptional({ example: 'Jean' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  firstName?: string;
+
+  @ApiPropertyOptional({ example: 'Dupont' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  lastName?: string;
+
+  @ApiPropertyOptional({ example: '+2250700000000' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  phone?: string;
+
+  @ApiPropertyOptional({ enum: Gender })
+  @IsOptional()
+  @IsEnum(Gender)
+  gender?: Gender;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsUUID()
+  profilePhotoFileId?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isEmailVerified?: boolean;
+
+  @ApiPropertyOptional({ enum: UserStatus })
+  @IsOptional()
+  @IsEnum(UserStatus)
+  status?: UserStatus;
 }
 
 export class AdminUpdateChoirDto {
@@ -54,6 +103,97 @@ export class AdminAssignPresidentDto {
   @ApiProperty()
   @IsUUID()
   userId!: string;
+}
+
+export class AdminUpsertMembershipDto {
+  @ApiProperty()
+  @IsUUID()
+  userId!: string;
+
+  @ApiPropertyOptional({ enum: ChoirRole })
+  @IsOptional()
+  @IsEnum(ChoirRole)
+  role?: ChoirRole;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsUUID()
+  profileId?: string | null;
+
+  @ApiPropertyOptional({ enum: MembershipStatus, default: MembershipStatus.ACTIVE })
+  @IsOptional()
+  @IsEnum(MembershipStatus)
+  status?: MembershipStatus;
+
+  @ApiPropertyOptional({ example: 'Ténor' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  voicePart?: string;
+
+  @ApiPropertyOptional({ example: 'Membre du pupitre ténor' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  bio?: string;
+}
+
+export class AdminUpdateMembershipDto {
+  @ApiPropertyOptional({ enum: ChoirRole })
+  @IsOptional()
+  @IsEnum(ChoirRole)
+  role?: ChoirRole;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsUUID()
+  profileId?: string | null;
+
+  @ApiPropertyOptional({ enum: MembershipStatus })
+  @IsOptional()
+  @IsEnum(MembershipStatus)
+  status?: MembershipStatus;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  voicePart?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  bio?: string;
+}
+
+export class AdminListProfilesQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  choirId?: string;
+}
+
+export class AdminListMembershipRequestsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ description: 'Filtrer par UUID de chorale' })
+  @IsOptional()
+  @IsUUID()
+  choirId?: string;
+
+  @ApiPropertyOptional({
+    enum: MembershipStatus,
+    default: MembershipStatus.PENDING,
+  })
+  @IsOptional()
+  @IsEnum(MembershipStatus)
+  status?: MembershipStatus;
+}
+
+export class AdminListChoirMembershipsQueryDto {
+  @ApiPropertyOptional({ enum: MembershipStatus })
+  @IsOptional()
+  @IsEnum(MembershipStatus)
+  status?: MembershipStatus;
 }
 
 export class AdminAuditLogsQueryDto extends PaginationQueryDto {

@@ -242,15 +242,15 @@ test/
 - **Permissions** : `CHOIR_READ`, `CHOIR_UPDATE`, `CHOIR_PHOTO_UPDATE` (Président ou Administrateur général).
 
 ### 4. `roles`
-- **Fonctionnalités** : consultation des 6 profils (`PRESIDENT`, `TREASURER`, `SECRETARY`, `CONDUCTOR`, `SPIRITUAL_ADVISOR`, `MEMBER`) et personnalisation des permissions par chorale tout en verrouillant les permissions critiques du Président.
+- **Fonctionnalités** : consultation des 6 profils/rôles standards (`PRESIDENT`, `TREASURER`, `SECRETARY`, `CONDUCTOR`, `SPIRITUAL_ADVISOR`, `MEMBER`), personnalisation de leurs permissions par chorale (tout en verrouillant les permissions critiques du Président), et gestion de profils personnalisés (`ChoirProfile`) globaux ou par chorale.
 - **Services** : `RolesService`. **Controller** : `RolesController`.
-- **Entités** : `ChoirRolePermission`.
-- **Permissions** : `CHOIR_READ`, et `PRESIDENT` + `ROLE_ASSIGN` pour modifier les permissions.
+- **Entités** : `ChoirRolePermission`, `ChoirProfile`, `ChoirProfilePermission`.
+- **Permissions** : `CHOIR_READ`, et `PRESIDENT` + `ROLE_ASSIGN` pour modifier les rôles/profils d'une chorale (et SuperAdmin via `/admin/*`).
 
 ### 5. `memberships`
-- **Fonctionnalités** : demande d'adhésion (`PENDING`), liste des demandes, approbation/refus par le Président, activation/suspension, attribution de fonction (avec blocage d'auto-élévation de privilèges), départ d'une chorale (en empêchant le départ du dernier Président actif).
+- **Fonctionnalités** : demande d'adhésion (`PENDING`), liste des demandes, approbation/refus par le Président, activation/suspension, attribution de fonction (`role`) et/ou profil personnalisé (`profileId`) avec blocage d'auto-élévation, attribution/retrait de permissions individuelles par membre (`MembershipPermissionOverride`), départ d'une chorale (en empêchant le départ du dernier Président actif).
 - **Services** : `MembershipsService`. **Controller** : `MembershipsController`.
-- **Entités** : `ChoirMembership`, `AuditLog`.
+- **Entités** : `ChoirMembership`, `MembershipPermissionOverride`, `AuditLog`.
 - **Permissions** : `MEMBERSHIP_MANAGE`, `ROLE_ASSIGN`.
 
 ### 6. `members`
@@ -344,9 +344,9 @@ test/
 - **Permissions** : `STATS_ACTIVITY_READ`, `STATS_ATTENDANCE_READ`, `STATS_FINANCE_READ`.
 
 ### 21. `admin`
-- **Fonctionnalités** : tableau de bord global back-office, liste et activation/désactivation des comptes (avec révocation immédiate des sessions), suppression définitive d'un compte utilisateur avec anonymisation des appartenances pour préserver les historiques métier, administration des 3 chorales, nomination du Président d'une chorale, consultation des journaux d'audit (`AuditLog`).
-- **Services** : `AdminService`. **Controller** : `AdminController`.
-- **Entités** : `User`, `Session`, `RefreshTokenRecord`, `Choir`, `ChoirMembership`, `AuditLog`.
+- **Fonctionnalités** : tableau de bord global back-office, liste, complétion/modification de profils utilisateurs, activation/désactivation (avec révocation immédiate des sessions), suppression définitive d'un compte utilisateur avec anonymisation des appartenances pour préserver les historiques métier, administration des 3 chorales, gestion globale et par chorale des profils personnalisés/rôles/permissions, complétion des profils membres dans chaque chorale, nomination du Président d'une chorale, consultation des journaux d'audit (`AuditLog`).
+- **Services** : `AdminService`. **Controllers** : `AdminController`, `AdminAuthController`.
+- **Entités** : `User`, `Session`, `RefreshTokenRecord`, `Choir`, `ChoirMembership`, `ChoirProfile`, `ChoirRolePermission`, `MembershipPermissionOverride`, `AuditLog`.
 - **Permissions** : `@SuperAdminOnly()` (`isSuperAdmin === true`).
 
 ---
@@ -401,6 +401,7 @@ test/
   - `src/database/prisma/migrations/migration_lock.toml`
   - `src/database/prisma/migrations/20261217000000_init/migration.sql` (générée via `prisma migrate diff` à partir de `schema.prisma`).
   - `src/database/prisma/migrations/20261218000000_add_song_photo_video/migration.sql` (ajout de `SONG_PHOTO`, `SONG_VIDEO` et `photo_file_id` / `video_file_id` sur `songs` et `repertoire_songs`).
+  - `src/database/prisma/migrations/20261218010000_add_profiles_and_member_permissions/migration.sql` (ajout des profils personnalisés `choir_profiles`, `choir_profile_permissions`, `profile_id` sur `choir_memberships` et surcharges individuelles `membership_permission_overrides`).
   - *Note* : la migration n'a pas encore été exécutée contre l'instance PostgreSQL `EbaChorale`, car les identifiants PostgreSQL locaux doivent être saisis dans `.env` par l'utilisateur.
 
 ---
@@ -465,6 +466,7 @@ Tous les endpoints sont préfixés par `/api/v1` (documentés dans Swagger sur `
 | `PATCH` | `/chorales/:choirId` | `CHOIR_UPDATE` | 200, 400, 401, 403, 404 |
 | `PATCH` | `/chorales/:choirId/photo` | `CHOIR_PHOTO_UPDATE` (Président / Admin) | 200, 400, 401, 403, 404 |
 | `GET` | `/chorales/:choirId/roles` | `CHOIR_READ` | 200, 401, 403, 404 |
+| `POST` / `PATCH` / `DELETE` | `/chorales/:choirId/roles/profiles(/:profileId)` | `PRESIDENT` + `ROLE_ASSIGN` | 200/201, 400, 401, 403, 404, 409 |
 | `PUT` | `/chorales/:choirId/roles/:role/permissions` | `PRESIDENT` + `ROLE_ASSIGN` | 200, 400, 401, 403, 404 |
 
 ### Memberships & Members (`MembershipsController`, `MembersController`)
@@ -477,6 +479,7 @@ Tous les endpoints sont préfixés par `/api/v1` (documentés dans Swagger sur `
 | `PATCH` | `/chorales/:choirId/memberships/:membershipId/reject` | `MEMBERSHIP_MANAGE` | 200, 400, 401, 403, 404 |
 | `PATCH` | `/chorales/:choirId/memberships/:membershipId/status` | `MEMBERSHIP_MANAGE` | 200, 400, 401, 403, 404 |
 | `PATCH` | `/chorales/:choirId/memberships/:membershipId/role` | `ROLE_ASSIGN` | 200, 400, 401, 403, 404 |
+| `GET` / `PATCH` | `/chorales/:choirId/memberships/:membershipId/permissions` | `ROLE_ASSIGN` | 200, 400, 401, 403, 404 |
 | `POST` | `/chorales/:choirId/memberships/leave` | Membre actif | 200, 400, 401, 403, 404 |
 | `GET` | `/chorales/:choirId/members` | `MEMBER_READ` | 200, 401, 403 |
 | `PATCH` | `/chorales/:choirId/members/me` | Membre actif | 200, 400, 401, 403 |
@@ -538,7 +541,7 @@ Tous les endpoints sont préfixés par `/api/v1` (documentés dans Swagger sur `
 | `GET` | `/chorales/:choirId/statistics/overview` | `STATS_ACTIVITY_READ` | 200, 401, 403 |
 | `GET` | `/chorales/:choirId/statistics/attendance` | `STATS_ATTENDANCE_READ` | 200, 401, 403 |
 | `GET` | `/chorales/:choirId/statistics/contributions` | `STATS_FINANCE_READ` | 200, 401, 403 |
-| `GET` / `PATCH` / `POST` / `DELETE` | `/admin/*` (`dashboard`, `users`, `chorales`, `assign-president`, `audit-logs`) | SuperAdmin uniquement | 200, 400, 401, 403, 404 |
+| `GET` / `PATCH` / `POST` / `PUT` / `DELETE` | `/admin/*` (`dashboard`, `users`, `profiles`, `memberships/requests`, `chorales`, `chorales/:choirId/roles`, `chorales/:choirId/memberships`, `assign-president`, `audit-logs`) | SuperAdmin uniquement | 200/201, 400, 401, 403, 404, 409 |
 | `POST` | `/admin/auth/login` | Public (SuperAdmin uniquement) | 200, 401, 403, 429 |
 
 ---

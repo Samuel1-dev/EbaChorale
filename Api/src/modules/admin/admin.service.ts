@@ -15,9 +15,14 @@ import { PrismaService } from '../../database/prisma.service';
 import {
   AdminAssignPresidentDto,
   AdminAuditLogsQueryDto,
+  AdminListChoirMembershipsQueryDto,
+  AdminListMembershipRequestsQueryDto,
   AdminListUsersQueryDto,
   AdminUpdateChoirDto,
+  AdminUpdateMembershipDto,
+  AdminUpdateUserProfileDto,
   AdminUpdateUserStatusDto,
+  AdminUpsertMembershipDto,
 } from './dto/admin.dto';
 
 @Injectable()
@@ -198,6 +203,102 @@ export class AdminService {
     return updated;
   }
 
+  async updateUserProfile(
+    targetUserId: string,
+    adminUserId: string,
+    dto: AdminUpdateUserProfileDto,
+    meta: { requestId?: string; ipAddress?: string },
+  ) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, firstName: true, lastName: true, emailVerifiedAt: true },
+    });
+
+    if (!user) {
+      throw new AppException(
+        PublicErrorMessages.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+      );
+    }
+
+    if (dto.profilePhotoFileId) {
+      const file = await this.prisma.storedFile.findUnique({
+        where: { id: dto.profilePhotoFileId },
+        select: { id: true },
+      });
+      if (!file) {
+        throw new AppException(
+          PublicErrorMessages.INVALID_REQUEST_DATA,
+          HttpStatus.BAD_REQUEST,
+          ErrorCode.VALIDATION_ERROR,
+        );
+      }
+    }
+
+    const nextFirstName =
+      dto.firstName !== undefined ? dto.firstName.trim() : user.firstName;
+    const nextLastName =
+      dto.lastName !== undefined ? dto.lastName.trim() : user.lastName;
+    const fullName = `${nextFirstName} ${nextLastName}`.trim();
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const res = await tx.user.update({
+        where: { id: user.id },
+        data: {
+          ...(dto.firstName !== undefined ? { firstName: nextFirstName } : {}),
+          ...(dto.lastName !== undefined ? { lastName: nextLastName } : {}),
+          ...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
+          ...(dto.gender !== undefined ? { gender: dto.gender } : {}),
+          ...(dto.profilePhotoFileId !== undefined
+            ? { profilePhotoFileId: dto.profilePhotoFileId }
+            : {}),
+          ...(dto.isEmailVerified !== undefined
+            ? {
+                isEmailVerified: dto.isEmailVerified,
+                emailVerifiedAt: dto.isEmailVerified
+                  ? (user.emailVerifiedAt ?? new Date())
+                  : null,
+              }
+            : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {}),
+        },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          phone: true,
+          gender: true,
+          profilePhotoFileId: true,
+          isEmailVerified: true,
+          status: true,
+          updatedAt: true,
+        },
+      });
+
+      if (dto.firstName !== undefined || dto.lastName !== undefined) {
+        await tx.choirMembership.updateMany({
+          where: { userId: user.id },
+          data: { memberNameSnapshot: fullName },
+        });
+      }
+
+      return res;
+    });
+
+    await this.auditLogService.record({
+      requestId: meta.requestId,
+      actorUserId: adminUserId,
+      action: 'ADMIN_USER_PROFILE_UPDATED',
+      targetType: 'User',
+      targetId: user.id,
+      ipAddress: meta.ipAddress,
+    });
+
+    return updated;
+  }
+
   async permanentlyDeleteUser(
     targetUserId: string,
     adminUserId: string,
@@ -373,6 +474,294 @@ export class AdminService {
     });
 
     return membership;
+  }
+
+  async listMembershipRequests(query: AdminListMembershipRequestsQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.ChoirMembershipWhereInput = {
+      status: query.status ?? MembershipStatus.PENDING,
+      ...(query.choirId ? { choirId: query.choirId } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              {
+                memberNameSnapshot: {
+                  contains: query.search.trim(),
+                  mode: 'insensitive',
+                },
+              },
+              {
+                user: {
+                  email: {
+                    contains: query.search.trim(),
+                    mode: 'insensitive',
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.choirMembership.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { requestedAt: 'desc' },
+        include: {
+          choir: {
+            select: { id: true, code: true, name: true },
+          },
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              phone: true,
+              gender: true,
+              profilePhotoFileId: true,
+              status: true,
+            },
+          },
+          profile: {
+            select: { id: true, code: true, name: true },
+          },
+        },
+      }),
+      this.prisma.choirMembership.count({ where }),
+    ]);
+
+    return { items, meta: buildPaginationMeta(total, page, limit) };
+  }
+
+  async listChoirMemberships(
+    choirId: string,
+    query?: AdminListChoirMembershipsQueryDto,
+  ) {
+    const choir = await this.prisma.choir.findUnique({
+      where: { id: choirId },
+      select: { id: true },
+    });
+    if (!choir) {
+      throw new AppException(
+        PublicErrorMessages.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+      );
+    }
+
+    return this.prisma.choirMembership.findMany({
+      where: {
+        choirId,
+        ...(query?.status ? { status: query.status } : {}),
+      },
+      orderBy: [{ status: 'asc' }, { role: 'asc' }, { memberNameSnapshot: 'asc' }],
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            gender: true,
+            status: true,
+          },
+        },
+        profile: {
+          select: { id: true, code: true, name: true, baseRole: true },
+        },
+        permissionOverrides: {
+          select: { permission: true, isGranted: true },
+        },
+      },
+    });
+  }
+
+  async upsertChoirMembership(
+    choirId: string,
+    adminUserId: string,
+    dto: AdminUpsertMembershipDto,
+    meta: { requestId?: string; ipAddress?: string },
+  ) {
+    const [choir, user] = await Promise.all([
+      this.prisma.choir.findUnique({ where: { id: choirId } }),
+      this.prisma.user.findUnique({
+        where: { id: dto.userId },
+        select: { id: true, firstName: true, lastName: true },
+      }),
+    ]);
+
+    if (!choir || !user) {
+      throw new AppException(
+        PublicErrorMessages.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+      );
+    }
+
+    let resolvedRole = dto.role ?? ChoirRole.MEMBER;
+    let resolvedProfileId: string | null = dto.profileId ?? null;
+
+    if (dto.profileId) {
+      const profile = await this.prisma.choirProfile.findFirst({
+        where: {
+          id: dto.profileId,
+          isActive: true,
+          OR: [{ choirId: null }, { choirId }],
+        },
+        select: { id: true, baseRole: true },
+      });
+      if (!profile) {
+        throw new AppException(
+          PublicErrorMessages.NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          ErrorCode.RESOURCE_NOT_FOUND,
+        );
+      }
+      resolvedProfileId = profile.id;
+      resolvedRole = dto.role ?? profile.baseRole;
+    }
+
+    const now = new Date();
+    const nextStatus = dto.status ?? MembershipStatus.ACTIVE;
+    const membership = await this.prisma.choirMembership.upsert({
+      where: { userId_choirId: { userId: user.id, choirId: choir.id } },
+      update: {
+        role: resolvedRole,
+        profileId: resolvedProfileId,
+        status: nextStatus,
+        ...(dto.voicePart !== undefined
+          ? { voicePart: dto.voicePart.trim() }
+          : {}),
+        ...(dto.bio !== undefined ? { bio: dto.bio.trim() } : {}),
+        ...(nextStatus === MembershipStatus.ACTIVE ? { joinedAt: now } : {}),
+        reviewedById: adminUserId,
+        reviewedAt: now,
+      },
+      create: {
+        userId: user.id,
+        choirId: choir.id,
+        memberNameSnapshot: `${user.firstName} ${user.lastName}`.trim(),
+        role: resolvedRole,
+        profileId: resolvedProfileId,
+        status: nextStatus,
+        voicePart: dto.voicePart?.trim() ?? null,
+        bio: dto.bio?.trim() ?? null,
+        joinedAt: nextStatus === MembershipStatus.ACTIVE ? now : null,
+        reviewedById: adminUserId,
+        reviewedAt: now,
+      },
+      include: {
+        profile: {
+          select: { id: true, code: true, name: true, baseRole: true },
+        },
+      },
+    });
+
+    await this.auditLogService.record({
+      requestId: meta.requestId,
+      actorUserId: adminUserId,
+      choirId,
+      action: 'ADMIN_CHOIR_MEMBERSHIP_UPSERTED',
+      targetType: 'ChoirMembership',
+      targetId: membership.id,
+      ipAddress: meta.ipAddress,
+      metadata: {
+        targetUserId: user.id,
+        role: membership.role,
+        profileId: membership.profileId,
+        status: membership.status,
+      },
+    });
+
+    return membership;
+  }
+
+  async updateChoirMembership(
+    choirId: string,
+    membershipId: string,
+    adminUserId: string,
+    dto: AdminUpdateMembershipDto,
+    meta: { requestId?: string; ipAddress?: string },
+  ) {
+    const existing = await this.prisma.choirMembership.findFirst({
+      where: { id: membershipId, choirId },
+    });
+
+    if (!existing) {
+      throw new AppException(
+        PublicErrorMessages.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+      );
+    }
+
+    let nextRole = dto.role ?? existing.role;
+    let nextProfileId =
+      dto.profileId === undefined ? existing.profileId : dto.profileId;
+
+    if (dto.profileId) {
+      const profile = await this.prisma.choirProfile.findFirst({
+        where: {
+          id: dto.profileId,
+          isActive: true,
+          OR: [{ choirId: null }, { choirId }],
+        },
+        select: { id: true, baseRole: true },
+      });
+      if (!profile) {
+        throw new AppException(
+          PublicErrorMessages.NOT_FOUND,
+          HttpStatus.NOT_FOUND,
+          ErrorCode.RESOURCE_NOT_FOUND,
+        );
+      }
+      nextProfileId = profile.id;
+      nextRole = dto.role ?? profile.baseRole;
+    }
+
+    const updated = await this.prisma.choirMembership.update({
+      where: { id: existing.id },
+      data: {
+        role: nextRole,
+        profileId: nextProfileId,
+        ...(dto.status !== undefined ? { status: dto.status } : {}),
+        ...(dto.voicePart !== undefined
+          ? { voicePart: dto.voicePart.trim() }
+          : {}),
+        ...(dto.bio !== undefined ? { bio: dto.bio.trim() } : {}),
+        reviewedById: adminUserId,
+        reviewedAt: new Date(),
+      },
+      include: {
+        profile: {
+          select: { id: true, code: true, name: true, baseRole: true },
+        },
+      },
+    });
+
+    await this.auditLogService.record({
+      requestId: meta.requestId,
+      actorUserId: adminUserId,
+      choirId,
+      action: 'ADMIN_CHOIR_MEMBERSHIP_UPDATED',
+      targetType: 'ChoirMembership',
+      targetId: updated.id,
+      ipAddress: meta.ipAddress,
+      metadata: {
+        role: updated.role,
+        profileId: updated.profileId,
+        status: updated.status,
+      },
+    });
+
+    return updated;
   }
 
   async listAuditLogs(query: AdminAuditLogsQueryDto) {

@@ -58,9 +58,15 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
+  const allowedOrigins = new Set(frontendOrigins);
+  if (!isProduction) {
+    allowedOrigins.add(`http://localhost:${port}`);
+    allowedOrigins.add(`http://127.0.0.1:${port}`);
+  }
+
   app.enableCors({
     origin: (origin, callback) => {
-      if (!origin || frontendOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.has(origin)) {
         callback(null, true);
       } else {
         callback(

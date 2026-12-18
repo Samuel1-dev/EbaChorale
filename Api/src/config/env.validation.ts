@@ -69,4 +69,9 @@ export const envValidationSchema = Joi.object({
   SUPER_ADMIN_PASSWORD: Joi.string().allow('').default(''),
   SUPER_ADMIN_FIRST_NAME: Joi.string().allow('').default('Administrateur'),
   SUPER_ADMIN_LAST_NAME: Joi.string().allow('').default('Principal'),
+
+  SEED_PRESIDENT_PASSWORD: Joi.string().allow('').default(''),
+  SEED_PRESIDENT_FILS_D_ASAPH_EMAIL: Joi.string().email({ tlds: { allow: false } }).allow('').default(''),
+  SEED_PRESIDENT_ADONAI_EMAIL: Joi.string().email({ tlds: { allow: false } }).allow('').default(''),
+  SEED_PRESIDENT_MODERNE_EMAIL: Joi.string().email({ tlds: { allow: false } }).allow('').default(''),
 });

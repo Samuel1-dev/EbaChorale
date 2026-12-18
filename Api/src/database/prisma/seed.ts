@@ -1,9 +1,24 @@
-import { ChoirCode, ChoirRole, Gender, PrismaClient, UserStatus } from '@prisma/client';
+import {
+  ChoirCode,
+  ChoirRole,
+  Gender,
+  MembershipStatus,
+  PrismaClient,
+  UserStatus,
+} from '@prisma/client';
 import * as argon2 from 'argon2';
 import {
   ALL_CHOIR_PERMISSIONS,
   DEFAULT_ROLE_PERMISSIONS,
 } from '../../common/constants/permissions';
+
+if (typeof process.loadEnvFile === 'function') {
+  try {
+    process.loadEnvFile();
+  } catch {
+    // Variables déjà injectées par l'environnement
+  }
+}
 
 const prisma = new PrismaClient();
 
@@ -127,10 +142,131 @@ async function seedSuperAdmin(): Promise<void> {
   });
 }
 
+async function seedChoirPresidents(): Promise<void> {
+  const password = process.env.SEED_PRESIDENT_PASSWORD?.trim();
+  if (!password || password.includes('CHANGE_ME')) {
+    return;
+  }
+
+  const presidentConfigs: Array<{
+    choirCode: ChoirCode;
+    email: string;
+    firstName: string;
+    lastName: string;
+  }> = [
+    {
+      choirCode: ChoirCode.FILS_D_ASAPH,
+      email:
+        process.env.SEED_PRESIDENT_FILS_D_ASAPH_EMAIL?.trim().toLowerCase() ||
+        'president.filsdasaph@ebachorale.local',
+      firstName: 'Président',
+      lastName: "Fils d'asaph",
+    },
+    {
+      choirCode: ChoirCode.ADONAI,
+      email:
+        process.env.SEED_PRESIDENT_ADONAI_EMAIL?.trim().toLowerCase() ||
+        'president.adonai@ebachorale.local',
+      firstName: 'Président',
+      lastName: 'Adonaï',
+    },
+    {
+      choirCode: ChoirCode.MODERNE,
+      email:
+        process.env.SEED_PRESIDENT_MODERNE_EMAIL?.trim().toLowerCase() ||
+        'president.moderne@ebachorale.local',
+      firstName: 'Président',
+      lastName: 'Moderne',
+    },
+  ];
+
+  const passwordHash = await argon2.hash(password, {
+    type: argon2.argon2id,
+  });
+
+  const superAdmin = await prisma.user.findFirst({
+    where: { isSuperAdmin: true },
+    select: { id: true },
+  });
+
+  for (const cfg of presidentConfigs) {
+    const choir = await prisma.choir.findUnique({
+      where: { code: cfg.choirCode },
+      select: { id: true },
+    });
+    if (!choir) continue;
+
+    const existingPresident = await prisma.choirMembership.findFirst({
+      where: {
+        choirId: choir.id,
+        role: ChoirRole.PRESIDENT,
+        status: MembershipStatus.ACTIVE,
+      },
+      select: { id: true },
+    });
+    if (existingPresident) continue;
+
+    const now = new Date();
+    const memberNameSnapshot = `${cfg.firstName} ${cfg.lastName}`.trim();
+
+    await prisma.$transaction(async (tx) => {
+      let user = await tx.user.findUnique({
+        where: { email: cfg.email },
+        select: { id: true, firstName: true, lastName: true },
+      });
+
+      if (!user) {
+        user = await tx.user.create({
+          data: {
+            email: cfg.email,
+            firstName: cfg.firstName,
+            lastName: cfg.lastName,
+            phone: '+0000000000',
+            gender: Gender.OTHER,
+            passwordHash,
+            isEmailVerified: true,
+            emailVerifiedAt: now,
+            isSuperAdmin: false,
+            status: UserStatus.ACTIVE,
+          },
+          select: { id: true, firstName: true, lastName: true },
+        });
+      }
+
+      await tx.choirMembership.upsert({
+        where: {
+          userId_choirId: {
+            userId: user.id,
+            choirId: choir.id,
+          },
+        },
+        update: {
+          role: ChoirRole.PRESIDENT,
+          status: MembershipStatus.ACTIVE,
+          joinedAt: now,
+          reviewedById: superAdmin?.id ?? null,
+          reviewedAt: now,
+        },
+        create: {
+          userId: user.id,
+          choirId: choir.id,
+          memberNameSnapshot,
+          role: ChoirRole.PRESIDENT,
+          status: MembershipStatus.ACTIVE,
+          joinedAt: now,
+          reviewedById: superAdmin?.id ?? null,
+          reviewedAt: now,
+        },
+      });
+    });
+  }
+}
+
 async function main(): Promise<void> {
   await seedChoirsAndPermissions();
   await seedSystemSongTemplates();
   await seedSuperAdmin();
+  await seedChoirPresidents();
 }
 
 main()

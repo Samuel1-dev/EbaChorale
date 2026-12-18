@@ -10,6 +10,7 @@
 *.pem
 *.key
 firebase-service-account.json
+src/database/prisma/seed.local.ts
 
 # Logs
 logs

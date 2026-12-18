@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ChoirRole, MembershipStatus } from '@prisma/client';
-import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
+import { ALL_CHOIR_PERMISSIONS } from '../../../common/constants/permissions';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 export class RequestMembershipDto {
@@ -29,6 +40,13 @@ export class ApproveMembershipDto {
   @IsOptional()
   @IsEnum(ChoirRole)
   role?: ChoirRole;
+
+  @ApiPropertyOptional({
+    description: 'UUID optionnel d’un profil personnalisé de chorale',
+  })
+  @IsOptional()
+  @IsUUID()
+  profileId?: string;
 }
 
 export class RejectMembershipDto {
@@ -46,7 +64,49 @@ export class UpdateMembershipStatusDto {
 }
 
 export class AssignMembershipRoleDto {
-  @ApiProperty({ enum: ChoirRole })
+  @ApiPropertyOptional({ enum: ChoirRole })
+  @IsOptional()
   @IsEnum(ChoirRole)
-  role!: ChoirRole;
+  role?: ChoirRole;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'UUID optionnel d’un profil personnalisé (null pour détacher)',
+  })
+  @IsOptional()
+  @IsUUID()
+  profileId?: string | null;
+}
+
+export class UpdateMemberPermissionsDto {
+  @ApiPropertyOptional({
+    type: [String],
+    enum: ALL_CHOIR_PERMISSIONS,
+    description: 'Permissions supplémentaires à accorder à ce membre',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(ALL_CHOIR_PERMISSIONS, { each: true })
+  grant?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    enum: ALL_CHOIR_PERMISSIONS,
+    description: 'Permissions à retirer explicitement à ce membre',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(ALL_CHOIR_PERMISSIONS, { each: true })
+  revoke?: string[];
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Si true, réinitialise les surcharges individuelles du membre avant d’appliquer grant/revoke',
+  })
+  @IsOptional()
+  @IsBoolean()
+  resetToRole?: boolean;
 }

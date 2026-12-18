@@ -225,8 +225,10 @@ model User {
   passwordResetTokens     PasswordResetToken[]
   sessions                Session[]
   memberships             ChoirMembership[]        @relation("UserMemberships")
-  reviewedMemberships     ChoirMembership[]        @relation("ReviewedMemberships")
-  createdThemes           Theme[]                  @relation("ThemeCreator")
+  reviewedMemberships     ChoirMembership[]              @relation("ReviewedMemberships")
+  createdChoirProfiles    ChoirProfile[]                 @relation("ChoirProfileCreator")
+  assignedMemberPerms     MembershipPermissionOverride[] @relation("MemberPermissionAssigner")
+  createdThemes           Theme[]                        @relation("ThemeCreator")
   createdMusicTypes       MusicType[]              @relation("MusicTypeCreator")
   createdSongTemplates    SongTemplate[]           @relation("SongTemplateCreator")
   createdSongs            Song[]                   @relation("SongCreator")
@@ -350,6 +352,8 @@ model Choir {
   photoFile               StoredFile?              @relation("ChoirPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
   uploadedFiles           StoredFile[]             @relation("ChoirUploadedFiles")
   rolePermissions         ChoirRolePermission[]
+  customProfiles          ChoirProfile[]
+  membershipPermOverrides MembershipPermissionOverride[]
   memberships             ChoirMembership[]
   themes                  Theme[]
   musicTypes              MusicType[]
@@ -401,6 +405,7 @@ model ChoirMembership {
   choirId            String           @map("choir_id") @db.Uuid
   memberNameSnapshot String           @map("member_name_snapshot")
   role               ChoirRole        @default(MEMBER)
+  profileId          String?          @map("profile_id") @db.Uuid
   status             MembershipStatus @default(PENDING)
   voicePart          String?          @map("voice_part")
   bio                String?
@@ -412,9 +417,11 @@ model ChoirMembership {
   createdAt          DateTime         @default(now()) @map("created_at")
   updatedAt          DateTime         @updatedAt @map("updated_at")
 
-  user                 User?                  @relation("UserMemberships", fields: [userId], references: [id], onDelete: SetNull)
-  choir                Choir                  @relation(fields: [choirId], references: [id], onDelete: Restrict)
-  reviewedBy           User?                  @relation("ReviewedMemberships", fields: [reviewedById], references: [id], onDelete: SetNull)
+  user                 User?                          @relation("UserMemberships", fields: [userId], references: [id], onDelete: SetNull)
+  choir                Choir                          @relation(fields: [choirId], references: [id], onDelete: Restrict)
+  profile              ChoirProfile?                  @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  reviewedBy           User?                          @relation("ReviewedMemberships", fields: [reviewedById], references: [id], onDelete: SetNull)
+  permissionOverrides  MembershipPermissionOverride[]
   attendanceRecords    AttendanceRecord[]
   absenceDeclarations  AbsenceDeclaration[]
   contributionPayments ContributionPayment[]
@@ -422,8 +429,65 @@ model ChoirMembership {
   @@unique([userId, choirId])
   @@index([choirId, status])
   @@index([choirId, role])
+  @@index([profileId])
   @@index([userId])
   @@map("choir_memberships")
+}
+
+model ChoirProfile {
+  id          String    @id @default(uuid()) @db.Uuid
+  choirId     String?   @map("choir_id") @db.Uuid
+  code        String
+  name        String
+  description String?
+  baseRole    ChoirRole @default(MEMBER) @map("base_role")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  choir       Choir?                   @relation(fields: [choirId], references: [id], onDelete: Cascade)
+  createdBy   User?                    @relation("ChoirProfileCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  permissions ChoirProfilePermission[]
+  memberships ChoirMembership[]
+
+  @@unique([choirId, code])
+  @@index([choirId, isActive])
+  @@map("choir_profiles")
+}
+
+model ChoirProfilePermission {
+  id         String   @id @default(uuid()) @db.Uuid
+  profileId  String   @map("profile_id") @db.Uuid
+  permission String
+  isGranted  Boolean  @default(true) @map("is_granted")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  profile ChoirProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, permission])
+  @@index([profileId])
+  @@map("choir_profile_permissions")
+}
+
+model MembershipPermissionOverride {
+  id           String   @id @default(uuid()) @db.Uuid
+  choirId      String   @map("choir_id") @db.Uuid
+  membershipId String   @map("membership_id") @db.Uuid
+  permission   String
+  isGranted    Boolean  @default(true) @map("is_granted")
+  assignedById String?  @map("assigned_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  choir      Choir           @relation(fields: [choirId], references: [id], onDelete: Cascade)
+  membership ChoirMembership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  assignedBy User?           @relation("MemberPermissionAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@unique([membershipId, permission])
+  @@index([choirId, membershipId])
+  @@map("membership_permission_overrides")
 }
 
 // ============================================================================

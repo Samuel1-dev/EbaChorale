@@ -26,6 +26,7 @@ import {
   ListMembershipsQueryDto,
   RejectMembershipDto,
   RequestMembershipDto,
+  UpdateMemberPermissionsDto,
   UpdateMembershipStatusDto,
 } from './dto/memberships.dto';
 import { MembershipsService } from './memberships.service';
@@ -147,9 +148,10 @@ export class MembershipsController {
   @Patch('chorales/:choirId/memberships/:membershipId/role')
   @UseGuards(ChoirMembershipGuard)
   @RequireChoirPermissions(ChoirPermission.ROLE_ASSIGN)
-  @ResponseMessage('Fonction attribuée au membre avec succès.')
+  @ResponseMessage('Fonction et profil attribués au membre avec succès.')
   @ApiOperation({
-    summary: 'Attribuer une fonction à un membre de la chorale (Président)',
+    summary:
+      'Attribuer une fonction et/ou un profil personnalisé à un membre de la chorale (Président)',
   })
   async assignRole(
     @Param('choirId', SafeUuidPipe) choirId: string,
@@ -159,6 +161,46 @@ export class MembershipsController {
     @Req() req: RequestWithId,
   ) {
     return this.membershipsService.assignRole(
+      choirId,
+      membershipId,
+      user.userId,
+      user.isSuperAdmin,
+      dto,
+      { requestId: req.requestId, ipAddress: req.ip },
+    );
+  }
+
+  @Get('chorales/:choirId/memberships/:membershipId/permissions')
+  @UseGuards(ChoirMembershipGuard)
+  @RequireChoirPermissions(ChoirPermission.ROLE_ASSIGN)
+  @ResponseMessage('Permissions effectives du membre récupérées avec succès.')
+  @ApiOperation({
+    summary:
+      'Consulter le rôle, le profil et les permissions effectives d’un membre de la chorale',
+  })
+  async getMemberPermissions(
+    @Param('choirId', SafeUuidPipe) choirId: string,
+    @Param('membershipId', SafeUuidPipe) membershipId: string,
+  ) {
+    return this.membershipsService.getMemberPermissions(choirId, membershipId);
+  }
+
+  @Patch('chorales/:choirId/memberships/:membershipId/permissions')
+  @UseGuards(ChoirMembershipGuard)
+  @RequireChoirPermissions(ChoirPermission.ROLE_ASSIGN)
+  @ResponseMessage('Permissions du membre mises à jour avec succès.')
+  @ApiOperation({
+    summary:
+      'Accorder ou retirer des permissions individuelles à un membre de la chorale (Président)',
+  })
+  async updateMemberPermissions(
+    @Param('choirId', SafeUuidPipe) choirId: string,
+    @Param('membershipId', SafeUuidPipe) membershipId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateMemberPermissionsDto,
+    @Req() req: RequestWithId,
+  ) {
+    return this.membershipsService.updateMemberPermissions(
       choirId,
       membershipId,
       user.userId,

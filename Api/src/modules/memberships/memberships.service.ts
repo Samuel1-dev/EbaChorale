@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ChoirRole, MembershipStatus, Prisma } from '@prisma/client';
 import { ErrorCode, PublicErrorMessages } from '../../common/constants/error-codes';
+import { DEFAULT_ROLE_PERMISSIONS } from '../../common/constants/permissions';
 import { buildPaginationMeta } from '../../common/dto/pagination-query.dto';
 import { AppException } from '../../common/exceptions/app.exception';
 import { AuditLogService } from '../../common/services/audit-log.service';
@@ -11,6 +12,7 @@ import {
   ListMembershipsQueryDto,
   RejectMembershipDto,
   RequestMembershipDto,
+  UpdateMemberPermissionsDto,
   UpdateMembershipStatusDto,
 } from './dto/memberships.dto';
 
@@ -214,12 +216,25 @@ export class MembershipsService {
       );
     }
 
+    let assignedRole = dto.role ?? ChoirRole.MEMBER;
+    let assignedProfileId: string | null = null;
+
+    if (dto.profileId) {
+      const profile = await this.findUsableProfileOrThrow(
+        choirId,
+        dto.profileId,
+      );
+      assignedProfileId = profile.id;
+      assignedRole = dto.role ?? profile.baseRole;
+    }
+
     const now = new Date();
     const updated = await this.prisma.choirMembership.update({
       where: { id: membership.id },
       data: {
         status: MembershipStatus.ACTIVE,
-        role: dto.role ?? ChoirRole.MEMBER,
+        role: assignedRole,
+        profileId: assignedProfileId,
         joinedAt: membership.joinedAt ?? now,
         reviewedById: actorUserId,
         reviewedAt: now,
@@ -235,7 +250,7 @@ export class MembershipsService {
       targetType: 'ChoirMembership',
       targetId: membership.id,
       ipAddress: meta.ipAddress,
-      metadata: { role: updated.role },
+      metadata: { role: updated.role, profileId: assignedProfileId },
     });
 
     return updated;
@@ -370,12 +385,39 @@ export class MembershipsService {
       );
     }
 
+    if (dto.role === undefined && dto.profileId === undefined) {
+      throw new AppException(
+        PublicErrorMessages.INVALID_REQUEST_DATA,
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+      );
+    }
+
+    let nextRole = dto.role ?? membership.role;
+    let nextProfileId: string | null =
+      dto.profileId === undefined ? null : dto.profileId;
+
+    if (dto.profileId) {
+      const profile = await this.findUsableProfileOrThrow(
+        choirId,
+        dto.profileId,
+      );
+      nextProfileId = profile.id;
+      nextRole = dto.role ?? profile.baseRole;
+    }
+
     const updated = await this.prisma.choirMembership.update({
       where: { id: membership.id },
       data: {
-        role: dto.role,
+        role: nextRole,
+        profileId: nextProfileId,
         reviewedById: actorUserId,
         reviewedAt: new Date(),
+      },
+      include: {
+        profile: {
+          select: { id: true, code: true, name: true, baseRole: true },
+        },
       },
     });
 
@@ -387,10 +429,191 @@ export class MembershipsService {
       targetType: 'ChoirMembership',
       targetId: membership.id,
       ipAddress: meta.ipAddress,
-      metadata: { previousRole: membership.role, newRole: dto.role },
+      metadata: {
+        previousRole: membership.role,
+        newRole: nextRole,
+        profileId: nextProfileId,
+      },
     });
 
     return updated;
+  }
+
+  async getMemberPermissions(choirId: string, membershipId: string) {
+    const membership = await this.prisma.choirMembership.findFirst({
+      where: { id: membershipId, choirId },
+      include: {
+        profile: {
+          include: {
+            permissions: {
+              where: { isGranted: true },
+              select: { permission: true },
+            },
+          },
+        },
+        permissionOverrides: {
+          select: { permission: true, isGranted: true },
+        },
+      },
+    });
+
+    if (!membership) {
+      throw new AppException(
+        PublicErrorMessages.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+      );
+    }
+
+    let basePermissions: string[];
+    if (membership.profile) {
+      basePermissions = membership.profile.permissions.map((p) => p.permission);
+    } else {
+      const dbRolePerms = await this.prisma.choirRolePermission.findMany({
+        where: { choirId, role: membership.role },
+        select: { permission: true, isGranted: true },
+      });
+      basePermissions =
+        dbRolePerms.length > 0
+          ? dbRolePerms.filter((p) => p.isGranted).map((p) => p.permission)
+          : [...(DEFAULT_ROLE_PERMISSIONS[membership.role] ?? [])];
+    }
+
+    const effectiveSet = new Set(basePermissions);
+    for (const override of membership.permissionOverrides) {
+      if (override.isGranted) {
+        effectiveSet.add(override.permission);
+      } else {
+        effectiveSet.delete(override.permission);
+      }
+    }
+
+    return {
+      membershipId: membership.id,
+      choirId: membership.choirId,
+      role: membership.role,
+      profile: membership.profile
+        ? {
+            id: membership.profile.id,
+            code: membership.profile.code,
+            name: membership.profile.name,
+            baseRole: membership.profile.baseRole,
+          }
+        : null,
+      basePermissions,
+      overrides: membership.permissionOverrides,
+      effectivePermissions: Array.from(effectiveSet),
+    };
+  }
+
+  async updateMemberPermissions(
+    choirId: string,
+    membershipId: string,
+    actorUserId: string,
+    isSuperAdmin: boolean,
+    dto: UpdateMemberPermissionsDto,
+    meta: { requestId?: string; ipAddress?: string },
+  ) {
+    const membership = await this.findChoirMembershipOrThrow(
+      choirId,
+      membershipId,
+    );
+
+    if (membership.userId === actorUserId && !isSuperAdmin) {
+      throw new AppException(
+        PublicErrorMessages.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        ErrorCode.FORBIDDEN,
+      );
+    }
+
+    if (membership.status !== MembershipStatus.ACTIVE) {
+      throw new AppException(
+        PublicErrorMessages.INVALID_REQUEST_DATA,
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.BUSINESS_RULE_VIOLATION,
+      );
+    }
+
+    const grantList = dto.grant ?? [];
+    const revokeList = dto.revoke ?? [];
+    const revokeSet = new Set(revokeList);
+    if (grantList.some((p) => revokeSet.has(p))) {
+      throw new AppException(
+        PublicErrorMessages.INVALID_REQUEST_DATA,
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.VALIDATION_ERROR,
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      if (dto.resetToRole) {
+        await tx.membershipPermissionOverride.deleteMany({
+          where: { membershipId: membership.id },
+        });
+      }
+
+      for (const permission of grantList) {
+        await tx.membershipPermissionOverride.upsert({
+          where: {
+            membershipId_permission: {
+              membershipId: membership.id,
+              permission,
+            },
+          },
+          update: {
+            isGranted: true,
+            assignedById: actorUserId,
+          },
+          create: {
+            choirId,
+            membershipId: membership.id,
+            permission,
+            isGranted: true,
+            assignedById: actorUserId,
+          },
+        });
+      }
+
+      for (const permission of revokeList) {
+        await tx.membershipPermissionOverride.upsert({
+          where: {
+            membershipId_permission: {
+              membershipId: membership.id,
+              permission,
+            },
+          },
+          update: {
+            isGranted: false,
+            assignedById: actorUserId,
+          },
+          create: {
+            choirId,
+            membershipId: membership.id,
+            permission,
+            isGranted: false,
+            assignedById: actorUserId,
+          },
+        });
+      }
+    });
+
+    await this.auditLogService.record({
+      requestId: meta.requestId,
+      actorUserId,
+      choirId,
+      action: 'MEMBERSHIP_PERMISSIONS_UPDATED',
+      targetType: 'ChoirMembership',
+      targetId: membership.id,
+      ipAddress: meta.ipAddress,
+      metadata: {
+        resetToRole: Boolean(dto.resetToRole),
+        grantedCount: grantList.length,
+        revokedCount: revokeList.length,
+      },
+    });
+
+    return this.getMemberPermissions(choirId, membership.id);
   }
 
   async leaveChoir(
@@ -463,5 +686,29 @@ export class MembershipsService {
     }
 
     return membership;
+  }
+
+  private async findUsableProfileOrThrow(choirId: string, profileId: string) {
+    const profile = await this.prisma.choirProfile.findFirst({
+      where: {
+        id: profileId,
+        isActive: true,
+        OR: [{ choirId: null }, { choirId }],
+      },
+      select: {
+        id: true,
+        baseRole: true,
+      },
+    });
+
+    if (!profile) {
+      throw new AppException(
+        PublicErrorMessages.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+      );
+    }
+
+    return profile;
   }
 }

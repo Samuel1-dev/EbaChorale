@@ -127,32 +127,82 @@ export class ChoirMembershipGuard implements CanActivate {
       }
     }
 
-    const dbPermissions = await this.prisma.choirRolePermission.findMany({
-      where: {
-        choirId: choir.id,
-        role: membership.role,
-      },
-      select: {
-        permission: true,
-        isGranted: true,
-      },
-    });
-
     let effectivePermissions: string[];
-    if (dbPermissions.length > 0) {
-      effectivePermissions = dbPermissions
-        .filter((p) => p.isGranted)
-        .map((p) => p.permission);
+    const membershipWithProfile = membership as typeof membership & {
+      profileId?: string | null;
+    };
+
+    if (membershipWithProfile.profileId) {
+      const profilePermissions =
+        (await this.prisma.choirProfilePermission?.findMany({
+          where: {
+            profileId: membershipWithProfile.profileId,
+          },
+          select: {
+            permission: true,
+            isGranted: true,
+          },
+        })) ?? [];
+
+      if (profilePermissions.length > 0) {
+        effectivePermissions = profilePermissions
+          .filter((p) => p.isGranted)
+          .map((p) => p.permission);
+      } else {
+        effectivePermissions = [
+          ...(DEFAULT_ROLE_PERMISSIONS[membership.role] ?? []),
+        ];
+      }
     } else {
-      effectivePermissions = [...(DEFAULT_ROLE_PERMISSIONS[membership.role] ?? [])];
+      const dbPermissions = await this.prisma.choirRolePermission.findMany({
+        where: {
+          choirId: choir.id,
+          role: membership.role,
+        },
+        select: {
+          permission: true,
+          isGranted: true,
+        },
+      });
+
+      if (dbPermissions.length > 0) {
+        effectivePermissions = dbPermissions
+          .filter((p) => p.isGranted)
+          .map((p) => p.permission);
+      } else {
+        effectivePermissions = [
+          ...(DEFAULT_ROLE_PERMISSIONS[membership.role] ?? []),
+        ];
+      }
     }
+
+    const memberOverrides =
+      (await this.prisma.membershipPermissionOverride?.findMany({
+        where: {
+          choirId: choir.id,
+          membershipId: membership.id,
+        },
+        select: {
+          permission: true,
+          isGranted: true,
+        },
+      })) ?? [];
+
+    const grantedSet = new Set(effectivePermissions);
+    for (const override of memberOverrides) {
+      if (override.isGranted) {
+        grantedSet.add(override.permission);
+      } else {
+        grantedSet.delete(override.permission);
+      }
+    }
+    effectivePermissions = Array.from(grantedSet);
 
     const requiredPermissions = this.reflector.getAllAndOverride<
       ChoirPermissionType[]
     >(CHOIR_PERMISSIONS_KEY, [context.getHandler(), context.getClass()]);
 
     if (requiredPermissions && requiredPermissions.length > 0) {
-      const grantedSet = new Set(effectivePermissions);
       const hasAll = requiredPermissions.every((perm) => grantedSet.has(perm));
       if (!hasAll) {
         throw new AppException(

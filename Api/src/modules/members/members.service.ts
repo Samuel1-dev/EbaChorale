@@ -46,6 +46,10 @@ export class MembersService {
           choirId: true,
           memberNameSnapshot: true,
           role: true,
+          profileId: true,
+          profile: {
+            select: { id: true, code: true, name: true },
+          },
           status: true,
           voicePart: true,
           bio: true,
@@ -84,6 +88,10 @@ export class MembersService {
         choirId: true,
         memberNameSnapshot: true,
         role: true,
+        profileId: true,
+        profile: {
+          select: { id: true, code: true, name: true },
+        },
         status: true,
         voicePart: true,
         bio: true,

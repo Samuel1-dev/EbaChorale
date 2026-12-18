@@ -14,6 +14,8 @@ describe('ChoirMembershipGuard', () => {
     choir: { findUnique: jest.Mock };
     choirMembership: { findUnique: jest.Mock };
     choirRolePermission: { findMany: jest.Mock };
+    choirProfilePermission: { findMany: jest.Mock };
+    membershipPermissionOverride: { findMany: jest.Mock };
   };
 
   const choirAId = '11111111-1111-4111-8111-111111111111';
@@ -29,6 +31,8 @@ describe('ChoirMembershipGuard', () => {
       choir: { findUnique: jest.fn() },
       choirMembership: { findUnique: jest.fn() },
       choirRolePermission: { findMany: jest.fn() },
+      choirProfilePermission: { findMany: jest.fn().mockResolvedValue([]) },
+      membershipPermissionOverride: { findMany: jest.fn().mockResolvedValue([]) },
     };
 
     guard = new ChoirMembershipGuard(
@@ -169,5 +173,41 @@ describe('ChoirMembershipGuard', () => {
       expect(err).toBeInstanceOf(AppException);
       expect((err as AppException).getStatus()).toBe(HttpStatus.BAD_REQUEST);
     }
+  });
+
+  it('applique les permissions du profil personnalisé et les surcharges individuelles du membre', async () => {
+    reflector.getAllAndOverride
+      .mockReturnValueOnce('choirId')
+      .mockReturnValueOnce(undefined)
+      .mockReturnValueOnce([ChoirPermission.SONG_WRITE]);
+
+    prisma.choir.findUnique.mockResolvedValue({ id: choirAId, isActive: true });
+    prisma.choirMembership.findUnique.mockResolvedValue({
+      id: 'mem-1',
+      userId,
+      choirId: choirAId,
+      role: ChoirRole.MEMBER,
+      profileId: 'prof-1',
+      status: MembershipStatus.ACTIVE,
+    });
+    prisma.choirProfilePermission.findMany.mockResolvedValue([
+      { permission: ChoirPermission.CHOIR_READ, isGranted: true },
+    ]);
+    prisma.membershipPermissionOverride.findMany.mockResolvedValue([
+      { permission: ChoirPermission.SONG_WRITE, isGranted: true },
+    ]);
+
+    const { ctx, req } = createContext(choirAId, {
+      userId,
+      sessionId: 'sess-1',
+      email: 'member@test.local',
+      isSuperAdmin: false,
+    });
+
+    const allowed = await guard.canActivate(ctx);
+    expect(allowed).toBe(true);
+    expect((req.choirContext as { permissions: string[] }).permissions).toContain(
+      ChoirPermission.SONG_WRITE,
+    );
   });
 });

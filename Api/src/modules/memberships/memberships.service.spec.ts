@@ -15,6 +15,7 @@ describe('MembershipsService', () => {
     prisma = {
       choir: { findUnique: jest.fn() },
       user: { findUnique: jest.fn() },
+      choirProfile: { findFirst: jest.fn() },
       choirMembership: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
@@ -22,7 +23,14 @@ describe('MembershipsService', () => {
         update: jest.fn(),
         count: jest.fn(),
       },
-      $transaction: jest.fn(),
+      choirRolePermission: { findMany: jest.fn() },
+      membershipPermissionOverride: {
+        deleteMany: jest.fn(),
+        upsert: jest.fn(),
+      },
+      $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
+        cb(prisma),
+      ),
     };
 
     auditLogService = {
@@ -90,5 +98,41 @@ describe('MembershipsService', () => {
       expect(err).toBeInstanceOf(AppException);
       expect((err as AppException).getStatus()).toBe(HttpStatus.NOT_FOUND);
     }
+  });
+
+  it("permet au Président d'accorder et retirer des permissions individuelles à un membre", async () => {
+    prisma.choirMembership.findFirst
+      .mockResolvedValueOnce({
+        id: 'mem-1',
+        choirId: 'choir-1',
+        userId: 'member-2',
+        role: ChoirRole.MEMBER,
+        status: MembershipStatus.ACTIVE,
+      })
+      .mockResolvedValueOnce({
+        id: 'mem-1',
+        choirId: 'choir-1',
+        role: ChoirRole.MEMBER,
+        profile: null,
+        permissionOverrides: [
+          { permission: 'SONG_WRITE', isGranted: true },
+          { permission: 'FILE_UPLOAD', isGranted: false },
+        ],
+      });
+
+    prisma.choirRolePermission.findMany.mockResolvedValue([]);
+
+    const result = await service.updateMemberPermissions(
+      'choir-1',
+      'mem-1',
+      'pres-1',
+      false,
+      { grant: ['SONG_WRITE'], revoke: ['FILE_UPLOAD'] },
+      {},
+    );
+
+    expect(prisma.membershipPermissionOverride.upsert).toHaveBeenCalledTimes(2);
+    expect(result.effectivePermissions).toContain('SONG_WRITE');
+    expect(result.effectivePermissions).not.toContain('FILE_UPLOAD');
   });
 });
