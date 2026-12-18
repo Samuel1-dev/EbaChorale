@@ -15,7 +15,10 @@
           (click)="goToPage(1)"
           aria-label="Première page"
         >
-          «
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="11 17 6 12 11 7" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="18 17 13 12 18 7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </button>
         <button
           type="button"
@@ -24,7 +27,9 @@
           (click)="goToPage(currentPage() - 1)"
           aria-label="Page précédente"
         >
-          ‹
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 18 9 12 15 6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </button>
 
         @for (page of visiblePages(); track page) {
@@ -46,7 +51,9 @@
           (click)="goToPage(currentPage() + 1)"
           aria-label="Page suivante"
         >
-          ›
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </button>
         <button
           type="button"
@@ -55,7 +62,10 @@
           (click)="goToPage(totalPages())"
           aria-label="Dernière page"
         >
-          »
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="13 17 18 12 13 7" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline points="6 17 11 12 6 7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
         </button>
       </nav>
     }

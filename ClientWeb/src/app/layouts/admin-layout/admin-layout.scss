@@ -6,6 +6,18 @@
 
   &.admin-shell--collapsed {
     grid-template-columns: 78px minmax(0, 1fr);
+
+    .sidebar__brand {
+      flex-direction: column;
+      align-items: center;
+      gap: 0.625rem;
+      padding: 0.25rem 0 1rem;
+    }
+
+    .nav-link {
+      justify-content: center;
+      padding: 0.625rem;
+    }
   }
 }
 
@@ -19,6 +31,7 @@
   top: 0;
   height: 100vh;
   z-index: 30;
+  overflow: hidden;
 }
 
 .sidebar__brand {
@@ -42,8 +55,6 @@
   border-radius: 0.625rem;
   background: linear-gradient(135deg, #10b981, #059669);
   color: #ffffff;
-  font-weight: 800;
-  font-size: 1rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -68,16 +79,25 @@
 }
 
 .collapse-btn {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.85rem;
+  height: 1.85rem;
   border-radius: 0.5rem;
   border: 1px solid #e2e8f0;
   background: #ffffff;
-  color: #64748b;
+  color: #475569;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
+}
+
+.collapse-btn__icon {
+  transition: transform 0.2s ease;
+
+  &.collapse-btn__icon--rotated {
+    transform: rotate(180deg);
+  }
 }
 
 .sidebar__scroll {
@@ -139,6 +159,13 @@
     background-color: #fef2f2;
     color: #dc2626;
   }
+}
+
+.nav-link__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .main-area {
@@ -227,13 +254,14 @@
 
 .notif-badge {
   position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 1.1rem;
-  height: 1.1rem;
+  top: -4px;
+  right: -4px;
+  min-width: 1.15rem;
+  height: 1.15rem;
   border-radius: 9999px;
-  background-color: #10b981;
+  background-color: #ef4444;
   color: #ffffff;
+  border: 2px solid #ffffff;
   font-size: 0.65rem;
   font-weight: 700;
   display: inline-flex;
@@ -246,8 +274,17 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.25rem 0.5rem;
+  padding: 0.3rem 0.65rem 0.3rem 0.35rem;
   border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover {
+    background-color: #f8fafc;
+    border-color: #e2e8f0;
+  }
 }
 
 .user-pill__avatar {
@@ -255,12 +292,13 @@
   height: 2rem;
   border-radius: 9999px;
   background-color: #10b981;
-  color: #fff;
+  color: #ffffff;
   font-size: 0.78rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .user-pill__info {
@@ -271,11 +309,17 @@
 .user-pill__name {
   font-size: 0.84rem;
   font-weight: 600;
+  color: #0f172a;
 }
 
 .user-pill__role {
   font-size: 0.72rem;
   color: #64748b;
+}
+
+.user-pill__chevron {
+  color: #64748b;
+  margin-left: 0.15rem;
 }
 
 .page-content {
@@ -298,7 +342,8 @@
   }
 
   .collapse-btn,
-  .user-pill__info {
+  .user-pill__info,
+  .user-pill__chevron {
     display: none;
   }
 

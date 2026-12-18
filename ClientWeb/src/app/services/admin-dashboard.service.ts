@@ -42,4 +42,13 @@ export class AdminDashboardService {
       )
       .pipe(map(() => undefined));
   }
+
+  markAllNotificationsAsRead(): Observable<void> {
+    return this.http
+      .patch<ApiSuccessResponse<unknown>>(
+        `${this.apiUrl}${API_PATHS.notifications.readAll}`,
+        {},
+      )
+      .pipe(map(() => undefined));
+  }
 }

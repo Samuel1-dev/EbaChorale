@@ -143,7 +143,7 @@ src/
 - `guestGuard` : empêche un administrateur déjà authentifié d’accéder à `/login` (redirige vers `/dashboard`).
 
 ### Interceptors (`src/app/interceptors/` + `app.config.ts`)
-Ordre configuré : `loadingInterceptor`, `authInterceptor`, `errorInterceptor`.
+Ordre configuré : `loadingInterceptor`, `errorInterceptor`, `authInterceptor` (afin que `authInterceptor` intercepte en premier les erreurs HTTP `401 ACCESS_TOKEN_EXPIRED` au retour et renouvelle le token avant qu’`errorInterceptor` ne traite une expiration définitive).
 - `LoadingInterceptor` : gère le compteur de requêtes actives simultanées dans `LoadingService` (sauf contexte `SKIP_GLOBAL_LOADING`).
 - `AuthInterceptor` : active `withCredentials: true`, ajoute `X-Auth-Mode: cookie` et l’en-tête `X-XSRF-TOKEN` pour les requêtes mutantes vers l’API ; intercepte les HTTP 401 avec code `ACCESS_TOKEN_EXPIRED` pour tenter un renouvellement unique (`shareReplay`) via `/api/v1/auth/refresh` avant de rejouer la requête initiale, sans boucle infinie ni jeton dans l’URL.
 - `ErrorInterceptor` : normalise toute erreur HTTP/réseau vers `NormalizedHttpError` et des messages en français (`USER_ERROR_MESSAGES` et `HTTP_FALLBACK_MESSAGES`) sans jamais exposer de message technique ; déclenche une seule fois `AuthService.handleDefinitiveSessionExpiration()` sur HTTP 401 définitif (message *« Votre session a expiré. Veuillez vous reconnecter. »*), et laisse les HTTP 403 afficher l’erreur d’autorisation sans déconnecter l’administrateur.
@@ -165,13 +165,15 @@ Ordre configuré : `loadingInterceptor`, `authInterceptor`, `errorInterceptor`.
 
 Commandes exécutées sur `D:\Projet\EBA APP\ClientWeb` après les dernières modifications :
 1. **`npx tsc --noEmit`** : terminé avec code `0` (aucune erreur TypeScript).
-2. **`npm run build`** (`ng build`, configuration `production` par défaut) et **`npm run build -- --configuration development`** : les deux builds ont réussi avec code `0` dans `dist/eba-admin-web` (1 avertissement de budget CSS uniquement sur `admin-layout.scss` en production à `4.22 kB` pour un seuil warning de `4.00 kB`, sous le seuil erreur de `8.00 kB`).
-3. **`npm test -- --watch=false`** (`ng test --watch=false` via Vitest) : **5 fichiers de tests passés (5/5), 14 tests passés (14/14)** :
+2. **`npm run build`** (`ng build`, configuration `production` par défaut) : build réussi avec code `0` dans `dist/eba-admin-web` (1 avertissement de budget CSS uniquement sur `admin-layout.scss` à `4.93 kB` pour un seuil warning de `4.00 kB`, sous le seuil erreur de `8.00 kB`).
+3. **`npm test -- --watch=false`** (`ng test --watch=false` via Vitest) : **7 fichiers de tests passés (7/7), 19 tests passés (19/19)** :
    - `src/app/shared/validators/custom-validators.spec.ts` (5 tests passés)
    - `src/app/guards/auth.guard.spec.ts` (3 tests passés)
+   - `src/app/interceptors/auth.interceptor.spec.ts` (2 tests passés)
    - `src/app/interceptors/error.interceptor.spec.ts` (2 tests passés)
    - `src/app/services/auth.service.spec.ts` (2 tests passés)
    - `src/app/app.spec.ts` (2 tests passés)
+   - `src/app/layouts/admin-layout/admin-layout.spec.ts` (3 tests passés)
 
 Audit complémentaire sur `src/app/` :
 - Aucun attribut HTML5 `required`, `minlength` ou `maxlength` dans les templates HTML.
@@ -185,4 +187,4 @@ Audit complémentaire sur `src/app/` :
   - Architecture complète `ClientWeb`, thème fidèle à la maquette, formulaires réactifs sans validation HTML5, messages français, guards, interceptors, services et adaptation cookie/CSRF du backend.
 - **Reste à vérifier en intégration end-to-end navigateur** :
   - Tests visuels et parcours complets navigateur connecté au backend `Api` démarré en local (connexion réelle, renouvellement cookie après 15 min, modales CRUD sur base PostgreSQL).
-  - Réduction optionnelle de ~230 octets dans `admin-layout.scss` si l’on souhaite éliminer l’avertissement de budget `4.00 kB`.
+  - Réduction optionnelle de ~933 octets dans `admin-layout.scss` si l’on souhaite éliminer l’avertissement de budget `4.00 kB`.

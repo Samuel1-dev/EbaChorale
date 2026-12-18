@@ -46,23 +46,19 @@ export class AuthService {
   readonly isInitialized = this.initializedSignal.asReadonly();
 
   getCsrfToken(): string | null {
-    if (this.csrfTokenInMemory) {
-      return this.csrfTokenInMemory;
+    if (typeof document !== 'undefined') {
+      const prefix = `${API_CONFIG.csrfCookieName}=`;
+      const match = document.cookie
+        .split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith(prefix));
+      if (match) {
+        const decoded = decodeURIComponent(match.slice(prefix.length));
+        this.csrfTokenInMemory = decoded;
+        return decoded;
+      }
     }
-    if (typeof document === 'undefined') {
-      return null;
-    }
-    const prefix = `${API_CONFIG.csrfCookieName}=`;
-    const match = document.cookie
-      .split(';')
-      .map((part) => part.trim())
-      .find((part) => part.startsWith(prefix));
-    if (!match) {
-      return null;
-    }
-    const decoded = decodeURIComponent(match.slice(prefix.length));
-    this.csrfTokenInMemory = decoded;
-    return decoded;
+    return this.csrfTokenInMemory;
   }
 
   ensureCsrfToken(): Observable<string> {

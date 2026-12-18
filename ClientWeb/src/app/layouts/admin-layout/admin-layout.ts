@@ -1,11 +1,18 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { AdminDashboardService } from '../../services/admin-dashboard.service';
+import { UsersService } from '../../services/users.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
+import { NotificationService } from '../../services/notification.service';
 import { NotificationItem } from '../../_interfaces/audit-notification.interface';
+import { Gender } from '../../_interfaces/auth.interface';
+import { extractUserErrorMessage } from '../../interceptors/error.interceptor';
+import { CustomValidators } from '../../shared/validators/custom-validators';
+import { markFormGroupTouched, shouldDisplayControlError } from '../../shared/utils/form-error.util';
+import { FormErrorComponent } from '../../shared/components/form-error/form-error';
 
 interface NavItem {
   label: string;
@@ -15,15 +22,27 @@ interface NavItem {
 
 @Component({
   selector: 'app-admin-layout',
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    FormErrorComponent,
+  ],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.scss',
 })
-export class AdminLayoutComponent implements OnInit {
+export class AdminLayoutComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly dashboardService = inject(AdminDashboardService);
+  private readonly usersService = inject(UsersService);
   private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly notificationService = inject(NotificationService);
+  private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+
+  private notificationsTimerId: ReturnType<typeof setInterval> | null = null;
 
   protected readonly sidebarCollapsed = signal(false);
   protected readonly mobileMenuOpen = signal(false);
@@ -31,6 +50,38 @@ export class AdminLayoutComponent implements OnInit {
   protected readonly notifications = signal<NotificationItem[]>([]);
   protected readonly unreadCount = signal(0);
   protected readonly globalSearchControl = new FormControl('', { nonNullable: true });
+
+  protected readonly profileModalOpen = signal(false);
+  protected readonly profileSubmitted = signal(false);
+  protected readonly profileSaving = signal(false);
+  protected readonly profileError = signal<string | null>(null);
+
+  protected readonly profileForm = this.fb.nonNullable.group({
+    firstName: [
+      '',
+      [
+        CustomValidators.requiredField('Le prénom'),
+        CustomValidators.minChars(2, 'Le prénom'),
+        CustomValidators.maxChars(80, 'Le prénom'),
+      ],
+    ],
+    lastName: [
+      '',
+      [
+        CustomValidators.requiredField('Le nom'),
+        CustomValidators.minChars(2, 'Le nom'),
+        CustomValidators.maxChars(80, 'Le nom'),
+      ],
+    ],
+    phone: [
+      '',
+      [
+        CustomValidators.requiredField('Le numéro de téléphone'),
+        CustomValidators.phoneFormat(),
+      ],
+    ],
+    gender: ['MALE' as Gender, [CustomValidators.requiredField('Le sexe')]],
+  });
 
   protected readonly currentUser = this.authService.currentUser;
   protected readonly userInitials = computed(() => {
@@ -58,6 +109,18 @@ export class AdminLayoutComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadNotifications();
+    this.notificationsTimerId = setInterval(() => {
+      if (!this.notificationsOpen()) {
+        this.loadNotifications();
+      }
+    }, 30000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.notificationsTimerId !== null) {
+      clearInterval(this.notificationsTimerId);
+      this.notificationsTimerId = null;
+    }
   }
 
   protected toggleSidebar(): void {
@@ -75,9 +138,99 @@ export class AdminLayoutComponent implements OnInit {
   protected toggleNotifications(): void {
     const next = !this.notificationsOpen();
     this.notificationsOpen.set(next);
+
     if (next) {
-      this.loadNotifications();
+      const hadUnread = this.unreadCount() > 0;
+      this.unreadCount.set(0);
+
+      if (hadUnread) {
+        this.dashboardService.markAllNotificationsAsRead().subscribe({
+          next: () => {
+            this.notifications.update((items) =>
+              items.map((item) => ({ ...item, isRead: true })),
+            );
+          },
+          error: () => {
+            // Erreur déjà gérée par ErrorInterceptor
+          },
+        });
+      }
+
+      this.dashboardService.getMyNotifications(1, 8).subscribe({
+        next: (res) => {
+          this.notifications.set(
+            hadUnread ? res.items.map((item) => ({ ...item, isRead: true })) : res.items,
+          );
+          if (!hadUnread) {
+            this.unreadCount.set(res.unreadCount);
+          }
+        },
+        error: () => {
+          // Ne bloque pas l'ouverture du panneau
+        },
+      });
     }
+  }
+
+  protected openProfileModal(): void {
+    this.notificationsOpen.set(false);
+    this.profileSubmitted.set(false);
+    this.profileError.set(null);
+    const me = this.currentUser();
+    if (me) {
+      this.profileForm.reset({
+        firstName: me.firstName,
+        lastName: me.lastName,
+        phone: me.phone,
+        gender: me.gender,
+      });
+    }
+    this.profileModalOpen.set(true);
+  }
+
+  protected closeProfileModal(): void {
+    this.profileModalOpen.set(false);
+    this.profileError.set(null);
+  }
+
+  protected isProfileInvalid(name: 'firstName' | 'lastName' | 'phone' | 'gender'): boolean {
+    return shouldDisplayControlError(
+      this.profileForm.controls[name],
+      this.profileSubmitted(),
+    );
+  }
+
+  protected saveAdminProfile(): void {
+    this.profileSubmitted.set(true);
+    this.profileError.set(null);
+
+    if (this.profileForm.invalid) {
+      markFormGroupTouched(this.profileForm);
+      return;
+    }
+
+    const raw = this.profileForm.getRawValue();
+    this.profileSaving.set(true);
+
+    this.usersService
+      .updateMyProfile({
+        firstName: raw.firstName.trim(),
+        lastName: raw.lastName.trim(),
+        phone: raw.phone.trim(),
+        gender: raw.gender,
+      })
+      .subscribe({
+        next: (updated) => {
+          this.profileSaving.set(false);
+          this.authService.updateCurrentUserSnapshot(updated);
+          this.closeProfileModal();
+          this.notificationService.success('Votre profil administrateur a été mis à jour.');
+        },
+        error: (err: unknown) => {
+          this.profileSaving.set(false);
+          this.profileError.set(extractUserErrorMessage(err));
+        },
+      });
   }
 
   protected onGlobalSearchSubmit(event: Event): void {

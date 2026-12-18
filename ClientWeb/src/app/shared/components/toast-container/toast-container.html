@@ -1,7 +1,36 @@
 <div class="toast-stack" aria-live="polite" aria-atomic="true">
   @for (toast of notifications.toasts(); track toast.id) {
     <div class="toast" [class]="'toast toast--' + toast.type" role="status">
-      <div class="toast__indicator" aria-hidden="true"></div>
+      <div class="toast__indicator" aria-hidden="true">
+        @switch (toast.type) {
+          @case ('success') {
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="20 6 9 17 4 12" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          }
+          @case ('error') {
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" stroke-linecap="round" />
+              <line x1="12" y1="16" x2="12.01" y2="16" stroke-linecap="round" />
+            </svg>
+          }
+          @case ('warning') {
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <line x1="12" y1="9" x2="12" y2="13" stroke-linecap="round" />
+              <line x1="12" y1="17" x2="12.01" y2="17" stroke-linecap="round" />
+            </svg>
+          }
+          @default {
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" stroke-linecap="round" />
+              <line x1="12" y1="8" x2="12.01" y2="8" stroke-linecap="round" />
+            </svg>
+          }
+        }
+      </div>
       <div class="toast__content">
         <div class="toast__title">{{ toast.title }}</div>
         <div class="toast__message">{{ toast.message }}</div>
@@ -12,7 +41,10 @@
         (click)="notifications.dismiss(toast.id)"
         aria-label="Fermer la notification"
       >
-        ×
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <line x1="18" y1="6" x2="6" y2="18" stroke-linecap="round" />
+          <line x1="6" y1="6" x2="18" y2="18" stroke-linecap="round" />
+        </svg>
       </button>
     </div>
   }

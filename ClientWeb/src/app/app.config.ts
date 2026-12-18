@@ -22,8 +22,8 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(
       withInterceptors([
         loadingInterceptor,
-        authInterceptor,
         errorInterceptor,
+        authInterceptor,
       ]),
     ),
     provideAppInitializer(() => inject(AuthService).initializeSession()),
