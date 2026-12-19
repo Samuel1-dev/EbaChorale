@@ -63,7 +63,7 @@ export class DashboardComponent implements OnInit {
     this.membershipsService
       .listMembershipRequests({
         page,
-        limit: 6,
+        limit: 15,
         status: 'PENDING',
       })
       .subscribe({

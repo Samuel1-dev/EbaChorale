@@ -166,14 +166,16 @@ Ordre configuré : `loadingInterceptor`, `errorInterceptor`, `authInterceptor` (
 Commandes exécutées sur `D:\Projet\EBA APP\ClientWeb` après les dernières modifications :
 1. **`npx tsc --noEmit`** : terminé avec code `0` (aucune erreur TypeScript).
 2. **`npm run build`** (`ng build`, configuration `production` par défaut) : build réussi avec code `0` dans `dist/eba-admin-web` (1 avertissement de budget CSS uniquement sur `admin-layout.scss` à `4.93 kB` pour un seuil warning de `4.00 kB`, sous le seuil erreur de `8.00 kB`).
-3. **`npm test -- --watch=false`** (`ng test --watch=false` via Vitest) : **7 fichiers de tests passés (7/7), 19 tests passés (19/19)** :
+3. **`npm test -- --watch=false`** (`ng test --watch=false` via Vitest) : **9 fichiers de tests passés (9/9), 22 tests passés (22/22)** :
    - `src/app/shared/validators/custom-validators.spec.ts` (5 tests passés)
+   - `src/app/shared/components/pagination/pagination.spec.ts` (2 tests passés)
    - `src/app/guards/auth.guard.spec.ts` (3 tests passés)
    - `src/app/interceptors/auth.interceptor.spec.ts` (2 tests passés)
    - `src/app/interceptors/error.interceptor.spec.ts` (2 tests passés)
    - `src/app/services/auth.service.spec.ts` (2 tests passés)
    - `src/app/app.spec.ts` (2 tests passés)
    - `src/app/layouts/admin-layout/admin-layout.spec.ts` (3 tests passés)
+   - `src/app/component/users/users.spec.ts` (1 test passé)
 
 Audit complémentaire sur `src/app/` :
 - Aucun attribut HTML5 `required`, `minlength` ou `maxlength` dans les templates HTML.

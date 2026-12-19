@@ -64,32 +64,35 @@ export class AdminService {
     };
   }
 
+  private extractSearchTokens(search?: string): string[] {
+    if (!search) {
+      return [];
+    }
+    return search
+      .trim()
+      .split(/\s+/)
+      .filter((token) => token.length > 0)
+      .slice(0, 6);
+  }
+
   async listUsers(query: AdminListUsersQueryDto) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? 15;
     const skip = (page - 1) * limit;
+    const tokens = this.extractSearchTokens(query.search);
 
     const where: Prisma.UserWhereInput = {
       ...(query.status ? { status: query.status } : {}),
-      ...(query.search
+      ...(tokens.length > 0
         ? {
-            OR: [
-              {
-                firstName: {
-                  contains: query.search.trim(),
-                  mode: 'insensitive',
-                },
-              },
-              {
-                lastName: {
-                  contains: query.search.trim(),
-                  mode: 'insensitive',
-                },
-              },
-              {
-                email: { contains: query.search.trim(), mode: 'insensitive' },
-              },
-            ],
+            AND: tokens.map((token) => ({
+              OR: [
+                { firstName: { contains: token, mode: 'insensitive' } },
+                { lastName: { contains: token, mode: 'insensitive' } },
+                { email: { contains: token, mode: 'insensitive' } },
+                { phone: { contains: token, mode: 'insensitive' } },
+              ],
+            })),
           }
         : {}),
     };
@@ -478,30 +481,46 @@ export class AdminService {
 
   async listMembershipRequests(query: AdminListMembershipRequestsQueryDto) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? 15;
     const skip = (page - 1) * limit;
+    const tokens = this.extractSearchTokens(query.search);
 
     const where: Prisma.ChoirMembershipWhereInput = {
       status: query.status ?? MembershipStatus.PENDING,
       ...(query.choirId ? { choirId: query.choirId } : {}),
-      ...(query.search
+      ...(tokens.length > 0
         ? {
-            OR: [
-              {
-                memberNameSnapshot: {
-                  contains: query.search.trim(),
-                  mode: 'insensitive',
-                },
-              },
-              {
-                user: {
-                  email: {
-                    contains: query.search.trim(),
+            AND: tokens.map((token) => ({
+              OR: [
+                {
+                  memberNameSnapshot: {
+                    contains: token,
                     mode: 'insensitive',
                   },
                 },
-              },
-            ],
+                {
+                  user: {
+                    is: {
+                      email: { contains: token, mode: 'insensitive' },
+                    },
+                  },
+                },
+                {
+                  user: {
+                    is: {
+                      firstName: { contains: token, mode: 'insensitive' },
+                    },
+                  },
+                },
+                {
+                  user: {
+                    is: {
+                      lastName: { contains: token, mode: 'insensitive' },
+                    },
+                  },
+                },
+              ],
+            })),
           }
         : {}),
     };
@@ -555,32 +574,44 @@ export class AdminService {
       );
     }
 
-    return this.prisma.choirMembership.findMany({
-      where: {
-        choirId,
-        ...(query?.status ? { status: query.status } : {}),
-      },
-      orderBy: [{ status: 'asc' }, { role: 'asc' }, { memberNameSnapshot: 'asc' }],
-      include: {
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            phone: true,
-            gender: true,
-            status: true,
+    const page = query?.page ?? 1;
+    const limit = query?.limit ?? 15;
+    const skip = (page - 1) * limit;
+    const where: Prisma.ChoirMembershipWhereInput = {
+      choirId,
+      ...(query?.status ? { status: query.status } : {}),
+    };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.choirMembership.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: [{ status: 'asc' }, { role: 'asc' }, { memberNameSnapshot: 'asc' }],
+        include: {
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              phone: true,
+              gender: true,
+              status: true,
+            },
+          },
+          profile: {
+            select: { id: true, code: true, name: true, baseRole: true },
+          },
+          permissionOverrides: {
+            select: { permission: true, isGranted: true },
           },
         },
-        profile: {
-          select: { id: true, code: true, name: true, baseRole: true },
-        },
-        permissionOverrides: {
-          select: { permission: true, isGranted: true },
-        },
-      },
-    });
+      }),
+      this.prisma.choirMembership.count({ where }),
+    ]);
+
+    return { items, meta: buildPaginationMeta(total, page, limit) };
   }
 
   async upsertChoirMembership(
@@ -766,7 +797,7 @@ export class AdminService {
 
   async listAuditLogs(query: AdminAuditLogsQueryDto) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? 15;
     const skip = (page - 1) * limit;
 
     const where: Prisma.AuditLogWhereInput = {

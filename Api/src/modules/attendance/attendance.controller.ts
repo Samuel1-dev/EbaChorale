@@ -23,6 +23,7 @@ import {
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { AppException } from '../../common/exceptions/app.exception';
 import { ChoirMembershipGuard } from '../../common/guards/choir-membership.guard';
 import {
@@ -53,6 +54,7 @@ export class AttendanceController {
   async getMyAttendance(
     @Param('choirId', SafeUuidPipe) choirId: string,
     @CurrentChoirContext() choirContext: ChoirContext,
+    @Query() query: PaginationQueryDto,
   ) {
     if (!choirContext.membership) {
       throw new AppException(
@@ -64,6 +66,7 @@ export class AttendanceController {
     return this.attendanceService.getMyAttendance(
       choirId,
       choirContext.membership.id,
+      query,
     );
   }
 

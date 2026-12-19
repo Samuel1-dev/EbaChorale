@@ -39,12 +39,16 @@ export class MembershipsService {
   listChoirMemberships(
     choirId: string,
     status?: MembershipStatus | '',
-  ): Observable<AdminMembershipItem[]> {
-    let params = new HttpParams();
+    page = 1,
+    limit = 15,
+  ): Observable<PaginatedResult<AdminMembershipItem>> {
+    let params = new HttpParams()
+      .set('page', String(page))
+      .set('limit', String(limit));
     if (status) params = params.set('status', status);
 
     return this.http
-      .get<ApiSuccessResponse<AdminMembershipItem[]>>(
+      .get<ApiSuccessResponse<PaginatedResult<AdminMembershipItem>>>(
         `${this.apiUrl}${API_PATHS.admin.choraleMemberships(choirId)}`,
         { params },
       )

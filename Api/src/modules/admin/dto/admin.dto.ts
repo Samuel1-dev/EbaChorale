@@ -189,7 +189,7 @@ export class AdminListMembershipRequestsQueryDto extends PaginationQueryDto {
   status?: MembershipStatus;
 }
 
-export class AdminListChoirMembershipsQueryDto {
+export class AdminListChoirMembershipsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ enum: MembershipStatus })
   @IsOptional()
   @IsEnum(MembershipStatus)

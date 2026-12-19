@@ -139,7 +139,7 @@ export class MembershipsService {
     query: ListMembershipsQueryDto,
   ) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? 15;
     const skip = (page - 1) * limit;
 
     const where: Prisma.ChoirMembershipWhereInput = {

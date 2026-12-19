@@ -21,7 +21,7 @@ export class EventsService {
 
   async list(choirId: string, query: PaginationQueryDto) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? 15;
     const skip = (page - 1) * limit;
 
     const where: Prisma.EventWhereInput = {
@@ -332,7 +332,7 @@ export class EventsService {
 
   async getProgramHistory(choirId: string, query: PaginationQueryDto) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? 15;
     const skip = (page - 1) * limit;
 
     const where: Prisma.EventProgramItemWhereInput = {

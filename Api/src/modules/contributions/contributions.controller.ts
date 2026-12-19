@@ -49,6 +49,7 @@ export class ContributionsController {
   async getMyContributions(
     @Param('choirId', SafeUuidPipe) choirId: string,
     @CurrentChoirContext() choirContext: ChoirContext,
+    @Query() query: PaginationQueryDto,
   ) {
     if (!choirContext.membership) {
       throw new AppException(
@@ -60,6 +61,7 @@ export class ContributionsController {
     return this.contributionsService.getMyContributions(
       choirId,
       choirContext.membership.id,
+      query,
     );
   }
 

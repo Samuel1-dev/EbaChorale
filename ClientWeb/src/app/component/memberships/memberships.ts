@@ -1,6 +1,8 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { Subject, catchError, debounceTime, distinctUntilChanged, map, merge, of, switchMap } from 'rxjs';
 import { MembershipsService } from '../../services/memberships.service';
 import { ChoirsService } from '../../services/choirs.service';
 import { RolesProfilesService } from '../../services/roles-profiles.service';
@@ -44,6 +46,8 @@ export class MembershipsComponent implements OnInit {
   private readonly rolesProfilesService = inject(RolesProfilesService);
   private readonly notificationService = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly reloadPage$ = new Subject<number>();
 
   protected readonly choirs = signal<AdminChoirSummary[]>([]);
   protected readonly memberships = signal<AdminMembershipItem[]>([]);
@@ -97,29 +101,59 @@ export class MembershipsComponent implements OnInit {
         // Erreur remontée si besoin
       },
     });
+
+    const searchChanges$ = this.filterForm.controls.search.valueChanges.pipe(
+      map((val) => val.trim()),
+      debounceTime(250),
+      distinctUntilChanged(),
+      map(() => 1),
+    );
+
+    const choirChanges$ = this.filterForm.controls.choirId.valueChanges.pipe(
+      distinctUntilChanged(),
+      map(() => 1),
+    );
+
+    const statusChanges$ = this.filterForm.controls.status.valueChanges.pipe(
+      distinctUntilChanged(),
+      map(() => 1),
+    );
+
+    merge(this.reloadPage$, searchChanges$, choirChanges$, statusChanges$)
+      .pipe(
+        switchMap((targetPage) => {
+          this.loadError.set(null);
+          const raw = this.filterForm.getRawValue();
+          return this.membershipsService
+            .listMembershipRequests({
+              page: targetPage,
+              limit: 15,
+              search: raw.search,
+              choirId: raw.choirId || undefined,
+              status: raw.status,
+            })
+            .pipe(
+              catchError((err: unknown) => {
+                this.loadError.set(extractUserErrorMessage(err));
+                return of(null);
+              }),
+            );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
+        if (!res) return;
+        this.memberships.set(res.items);
+        this.page.set(res.meta.page);
+        this.totalPages.set(res.meta.totalPages);
+        this.totalItems.set(res.meta.total);
+      });
+
     this.loadMemberships(1);
   }
 
   protected loadMemberships(targetPage = 1): void {
-    this.loadError.set(null);
-    const raw = this.filterForm.getRawValue();
-    this.membershipsService
-      .listMembershipRequests({
-        page: targetPage,
-        limit: 10,
-        search: raw.search,
-        choirId: raw.choirId || undefined,
-        status: raw.status,
-      })
-      .subscribe({
-        next: (res) => {
-          this.memberships.set(res.items);
-          this.page.set(res.meta.page);
-          this.totalPages.set(res.meta.totalPages);
-          this.totalItems.set(res.meta.total);
-        },
-        error: (err: unknown) => this.loadError.set(extractUserErrorMessage(err)),
-      });
+    this.reloadPage$.next(targetPage);
   }
 
   protected applyFilters(event: Event): void {
@@ -128,7 +162,7 @@ export class MembershipsComponent implements OnInit {
   }
 
   protected resetFilters(): void {
-    this.filterForm.reset({ search: '', choirId: '', status: '' });
+    this.filterForm.reset({ search: '', choirId: '', status: '' }, { emitEvent: false });
     this.loadMemberships(1);
   }
 

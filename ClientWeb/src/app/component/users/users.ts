@@ -1,7 +1,9 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { Subject, catchError, debounceTime, distinctUntilChanged, map, merge, of, switchMap } from 'rxjs';
 import { UsersService } from '../../services/users.service';
 import { NotificationService } from '../../services/notification.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
@@ -38,6 +40,8 @@ export class UsersComponent implements OnInit {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly reloadPage$ = new Subject<number>();
 
   protected readonly users = signal<AdminUserListItem[]>([]);
   protected readonly loadError = signal<string | null>(null);
@@ -87,32 +91,65 @@ export class UsersComponent implements OnInit {
   ngOnInit(): void {
     const initialSearch = this.route.snapshot.queryParamMap.get('search') ?? '';
     if (initialSearch) {
-      this.filterForm.patchValue({ search: initialSearch });
+      this.filterForm.patchValue({ search: initialSearch }, { emitEvent: false });
     }
+
+    const searchChanges$ = this.filterForm.controls.search.valueChanges.pipe(
+      map((val) => val.trim()),
+      debounceTime(250),
+      distinctUntilChanged(),
+      map(() => 1),
+    );
+
+    const statusChanges$ = this.filterForm.controls.status.valueChanges.pipe(
+      distinctUntilChanged(),
+      map(() => 1),
+    );
+
+    merge(this.reloadPage$, searchChanges$, statusChanges$)
+      .pipe(
+        switchMap((targetPage) => {
+          this.loadError.set(null);
+          const { search, status } = this.filterForm.getRawValue();
+          return this.usersService
+            .listUsers({
+              page: targetPage,
+              limit: 15,
+              search,
+              status,
+            })
+            .pipe(
+              catchError((err: unknown) => {
+                this.loadError.set(extractUserErrorMessage(err));
+                return of(null);
+              }),
+            );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((res) => {
+        if (!res) return;
+        this.users.set(res.items);
+        this.page.set(res.meta.page);
+        this.totalPages.set(res.meta.totalPages);
+        this.totalItems.set(res.meta.total);
+      });
+
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const nextSearch = params.get('search') ?? '';
+        if (this.filterForm.controls.search.value !== nextSearch) {
+          this.filterForm.patchValue({ search: nextSearch }, { emitEvent: false });
+          this.loadUsers(1);
+        }
+      });
+
     this.loadUsers(1);
   }
 
   protected loadUsers(targetPage = 1): void {
-    this.loadError.set(null);
-    const { search, status } = this.filterForm.getRawValue();
-    this.usersService
-      .listUsers({
-        page: targetPage,
-        limit: 10,
-        search,
-        status,
-      })
-      .subscribe({
-        next: (res) => {
-          this.users.set(res.items);
-          this.page.set(res.meta.page);
-          this.totalPages.set(res.meta.totalPages);
-          this.totalItems.set(res.meta.total);
-        },
-        error: (err: unknown) => {
-          this.loadError.set(extractUserErrorMessage(err));
-        },
-      });
+    this.reloadPage$.next(targetPage);
   }
 
   protected applyFilters(event: Event): void {
@@ -121,7 +158,7 @@ export class UsersComponent implements OnInit {
   }
 
   protected resetFilters(): void {
-    this.filterForm.reset({ search: '', status: '' });
+    this.filterForm.reset({ search: '', status: '' }, { emitEvent: false });
     this.loadUsers(1);
   }
 

@@ -19,7 +19,7 @@ export class RepertoiresService {
 
   async list(choirId: string, query: ListRepertoiresQueryDto) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? 15;
     const skip = (page - 1) * limit;
 
     const where: Prisma.RepertoireWhereInput = {

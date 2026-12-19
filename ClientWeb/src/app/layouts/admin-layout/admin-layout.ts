@@ -1,7 +1,9 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { AdminDashboardService } from '../../services/admin-dashboard.service';
 import { UsersService } from '../../services/users.service';
@@ -41,6 +43,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
   private readonly notificationService = inject(NotificationService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
 
   private notificationsTimerId: ReturnType<typeof setInterval> | null = null;
 
@@ -114,6 +117,24 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
         this.loadNotifications();
       }
     }, 30000);
+
+    this.globalSearchControl.valueChanges
+      .pipe(
+        map((value) => value.trim()),
+        debounceTime(250),
+        distinctUntilChanged(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((query) => {
+        const onUsersPage = this.router.url.startsWith('/utilisateurs');
+        if (!query && !onUsersPage) {
+          return;
+        }
+        void this.router.navigate(['/utilisateurs'], {
+          queryParams: query ? { search: query } : {},
+          replaceUrl: onUsersPage,
+        });
+      });
   }
 
   ngOnDestroy(): void {
@@ -156,7 +177,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
         });
       }
 
-      this.dashboardService.getMyNotifications(1, 8).subscribe({
+      this.dashboardService.getMyNotifications(1, 15).subscribe({
         next: (res) => {
           this.notifications.set(
             hadUnread ? res.items.map((item) => ({ ...item, isRead: true })) : res.items,
@@ -280,7 +301,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
   }
 
   private loadNotifications(): void {
-    this.dashboardService.getMyNotifications(1, 8).subscribe({
+    this.dashboardService.getMyNotifications(1, 15).subscribe({
       next: (res) => {
         this.notifications.set(res.items);
         this.unreadCount.set(res.unreadCount);

@@ -28,7 +28,7 @@ export class ContributionsService {
 
   async listCampaigns(choirId: string, query: PaginationQueryDto) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? 15;
     const skip = (page - 1) * limit;
 
     const where: Prisma.ContributionCampaignWhereInput = {
@@ -291,22 +291,38 @@ export class ContributionsService {
     };
   }
 
-  async getMyContributions(choirId: string, membershipId: string) {
-    return this.prisma.contributionPayment.findMany({
-      where: { choirId, membershipId },
-      orderBy: { paidAt: 'desc' },
-      include: {
-        campaign: {
-          select: {
-            id: true,
-            title: true,
-            mode: true,
-            expectedAmount: true,
-            currency: true,
-            status: true,
+  async getMyContributions(
+    choirId: string,
+    membershipId: string,
+    query: PaginationQueryDto = {},
+  ) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 15;
+    const skip = (page - 1) * limit;
+    const where: Prisma.ContributionPaymentWhereInput = { choirId, membershipId };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.contributionPayment.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { paidAt: 'desc' },
+        include: {
+          campaign: {
+            select: {
+              id: true,
+              title: true,
+              mode: true,
+              expectedAmount: true,
+              currency: true,
+              status: true,
+            },
           },
         },
-      },
-    });
+      }),
+      this.prisma.contributionPayment.count({ where }),
+    ]);
+
+    return { items, meta: buildPaginationMeta(total, page, limit) };
   }
 }

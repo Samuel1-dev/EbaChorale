@@ -7,7 +7,10 @@ import {
   Prisma,
 } from '@prisma/client';
 import { ErrorCode, PublicErrorMessages } from '../../common/constants/error-codes';
-import { buildPaginationMeta } from '../../common/dto/pagination-query.dto';
+import {
+  buildPaginationMeta,
+  PaginationQueryDto,
+} from '../../common/dto/pagination-query.dto';
 import { AppException } from '../../common/exceptions/app.exception';
 import { AuditLogService } from '../../common/services/audit-log.service';
 import { PrismaService } from '../../database/prisma.service';
@@ -240,7 +243,7 @@ export class AttendanceService {
 
   async listDeclarations(choirId: string, query: ListDeclarationsQueryDto) {
     const page = query.page ?? 1;
-    const limit = query.limit ?? 20;
+    const limit = query.limit ?? 15;
     const skip = (page - 1) * limit;
 
     const where: Prisma.AbsenceDeclarationWhereInput = {
@@ -399,15 +402,31 @@ export class AttendanceService {
     });
   }
 
-  async getMyAttendance(choirId: string, membershipId: string) {
-    return this.prisma.attendanceRecord.findMany({
-      where: { choirId, membershipId },
-      orderBy: { markedAt: 'desc' },
-      include: {
-        rehearsal: {
-          select: { id: true, title: true, startsAt: true, endsAt: true },
+  async getMyAttendance(
+    choirId: string,
+    membershipId: string,
+    query: PaginationQueryDto = {},
+  ) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 15;
+    const skip = (page - 1) * limit;
+    const where: Prisma.AttendanceRecordWhereInput = { choirId, membershipId };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.attendanceRecord.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { markedAt: 'desc' },
+        include: {
+          rehearsal: {
+            select: { id: true, title: true, startsAt: true, endsAt: true },
+          },
         },
-      },
-    });
+      }),
+      this.prisma.attendanceRecord.count({ where }),
+    ]);
+
+    return { items, meta: buildPaginationMeta(total, page, limit) };
   }
 }
