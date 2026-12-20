@@ -228,6 +228,10 @@ export class MembershipsService {
       assignedRole = dto.role ?? profile.baseRole;
     }
 
+    if (assignedRole === ChoirRole.PRESIDENT) {
+      await this.ensureNoOtherPresident(choirId, membership.id);
+    }
+
     const now = new Date();
     const updated = await this.prisma.choirMembership.update({
       where: { id: membership.id },
@@ -332,6 +336,13 @@ export class MembershipsService {
       );
     }
 
+    if (
+      dto.status === MembershipStatus.ACTIVE &&
+      membership.role === ChoirRole.PRESIDENT
+    ) {
+      await this.ensureNoOtherPresident(choirId, membership.id);
+    }
+
     const updated = await this.prisma.choirMembership.update({
       where: { id: membership.id },
       data: {
@@ -404,6 +415,10 @@ export class MembershipsService {
       );
       nextProfileId = profile.id;
       nextRole = dto.role ?? profile.baseRole;
+    }
+
+    if (nextRole === ChoirRole.PRESIDENT) {
+      await this.ensureNoOtherPresident(choirId, membership.id);
     }
 
     const updated = await this.prisma.choirMembership.update({
@@ -669,6 +684,77 @@ export class MembershipsService {
     return { left: true };
   }
 
+  async removeMember(
+    choirId: string,
+    membershipId: string,
+    actorUserId: string,
+    isSuperAdmin: boolean,
+    meta: { requestId?: string; ipAddress?: string },
+  ): Promise<{ removed: boolean }> {
+    const membership = await this.findChoirMembershipOrThrow(
+      choirId,
+      membershipId,
+    );
+
+    if (membership.userId === actorUserId && !isSuperAdmin) {
+      throw new AppException(
+        PublicErrorMessages.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        ErrorCode.FORBIDDEN,
+      );
+    }
+
+    if (!isSuperAdmin && membership.role === ChoirRole.PRESIDENT) {
+      throw new AppException(
+        PublicErrorMessages.FORBIDDEN,
+        HttpStatus.FORBIDDEN,
+        ErrorCode.FORBIDDEN,
+      );
+    }
+
+    if (membership.status === MembershipStatus.LEFT) {
+      throw new AppException(
+        PublicErrorMessages.INVALID_REQUEST_DATA,
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.BUSINESS_RULE_VIOLATION,
+      );
+    }
+
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.membershipPermissionOverride.deleteMany({
+        where: { membershipId: membership.id },
+      });
+
+      await tx.choirMembership.update({
+        where: { id: membership.id },
+        data: {
+          status: MembershipStatus.LEFT,
+          role: ChoirRole.MEMBER,
+          profileId: null,
+          reviewedById: actorUserId,
+          reviewedAt: now,
+        },
+      });
+    });
+
+    await this.auditLogService.record({
+      requestId: meta.requestId,
+      actorUserId,
+      choirId,
+      action: 'MEMBERSHIP_REMOVED_FROM_CHOIR',
+      targetType: 'ChoirMembership',
+      targetId: membership.id,
+      ipAddress: meta.ipAddress,
+      metadata: {
+        removedUserId: membership.userId,
+        previousRole: membership.role,
+      },
+    });
+
+    return { removed: true };
+  }
+
   private async findChoirMembershipOrThrow(
     choirId: string,
     membershipId: string,
@@ -710,5 +796,34 @@ export class MembershipsService {
     }
 
     return profile;
+  }
+
+  private async ensureNoOtherPresident(
+    choirId: string,
+    excludeMembershipId?: string,
+  ): Promise<void> {
+    const existingPresident = await this.prisma.choirMembership.findFirst({
+      where: {
+        choirId,
+        role: ChoirRole.PRESIDENT,
+        status: {
+          in: [
+            MembershipStatus.ACTIVE,
+            MembershipStatus.SUSPENDED,
+            MembershipStatus.PENDING,
+          ],
+        },
+        ...(excludeMembershipId ? { id: { not: excludeMembershipId } } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (existingPresident) {
+      throw new AppException(
+        PublicErrorMessages.PRESIDENT_ALREADY_EXISTS,
+        HttpStatus.CONFLICT,
+        ErrorCode.PRESIDENT_ALREADY_EXISTS,
+      );
+    }
   }
 }

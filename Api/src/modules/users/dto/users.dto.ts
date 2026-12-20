@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Gender } from '@prisma/client';
 import {
-  IsEnum,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -33,9 +33,9 @@ export class UpdateMyProfileDto {
   @MaxLength(30)
   phone?: string;
 
-  @ApiPropertyOptional({ enum: Gender })
+  @ApiPropertyOptional({ enum: [Gender.MALE, Gender.FEMALE] })
   @IsOptional()
-  @IsEnum(Gender)
+  @IsIn([Gender.MALE, Gender.FEMALE])
   gender?: Gender;
 
   @ApiPropertyOptional({ nullable: true })

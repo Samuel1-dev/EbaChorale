@@ -7,7 +7,7 @@
   </div>
   <div class="page-header__actions">
     <button type="button" class="btn btn--primary" (click)="openCreateProfileModal()">
-      + Créer un profil
+      + Ajouter un rôle / profil
     </button>
   </div>
 </div>
@@ -59,13 +59,24 @@
                 </td>
                 <td>{{ entry.permissions.length }} permission(s)</td>
                 <td>
-                  <button
-                    type="button"
-                    class="btn btn--secondary btn--sm"
-                    (click)="openEditRole(entry)"
-                  >
-                    Configurer les permissions
-                  </button>
+                  <div class="table-actions">
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      (click)="openEditRole(entry)"
+                    >
+                      Configurer les permissions
+                    </button>
+                    @if (entry.role !== 'PRESIDENT') {
+                      <button
+                        type="button"
+                        class="btn btn--secondary btn--sm"
+                        (click)="openCreateProfileModal(entry)"
+                      >
+                        Créer une variante
+                      </button>
+                    }
+                  </div>
                 </td>
               </tr>
             }
@@ -77,14 +88,14 @@
 
   <section class="table-card">
     <div class="table-card__header">
-      <h2 class="table-card__title">Profils personnalisés (globaux et chorale)</h2>
+      <h2 class="table-card__title">Rôles & profils personnalisés (globaux et par chorale)</h2>
     </div>
 
     @if (customProfiles().length === 0) {
       <app-empty-state
         title="Aucun profil personnalisé"
-        description="Créez des profils sur mesure pour compléter les rôles standards."
-        actionLabel="Créer un profil"
+        description="Créez des rôles ou profils sur mesure pour compléter les rôles standards."
+        actionLabel="Ajouter un rôle / profil"
         (action)="openCreateProfileModal()"
       />
     } @else {
@@ -92,10 +103,11 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th>Profil</th>
+              <th>Nom du rôle / profil</th>
               <th>Portée</th>
-              <th>Rôle de base</th>
+              <th>Rôle standard associé</th>
               <th>Permissions</th>
+              <th>Membres</th>
               <th>Statut</th>
               <th>Actions</th>
             </tr>
@@ -105,11 +117,14 @@
               <tr>
                 <td>
                   <span class="cell-primary">{{ profile.name }}</span>
-                  <span class="cell-secondary">{{ profile.code }}</span>
+                  @if (profile.description) {
+                    <span class="cell-secondary">{{ profile.description }}</span>
+                  }
                 </td>
                 <td>{{ profile.isGlobal ? 'Global (3 chorales)' : (profile.choir?.name || 'Chorale') }}</td>
                 <td>{{ profile.baseRole | choirRoleLabel }}</td>
                 <td>{{ profile.permissions.length }} permission(s)</td>
+                <td>{{ profile.membersCount ?? 0 }}</td>
                 <td>
                   <app-status-badge
                     [label]="profile.isActive ? 'Actif' : 'Inactif'"
@@ -185,7 +200,7 @@
     <div class="modal-card modal-card--lg" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
       <div class="modal-header">
         <h2 class="modal-title">
-          {{ editingProfile() ? 'Modifier le profil' : 'Créer un profil personnalisé' }}
+          {{ editingProfile() ? 'Modifier le rôle / profil' : 'Ajouter un rôle ou profil' }}
         </h2>
         <button type="button" class="btn btn--secondary btn--sm" (click)="closeProfileModal()">Fermer</button>
       </div>
@@ -207,7 +222,7 @@
           </div>
 
           <div class="form-field">
-            <label class="form-label" for="pr-baseRole">Rôle de base</label>
+            <label class="form-label" for="pr-baseRole">Rôle standard associé</label>
             <select id="pr-baseRole" class="form-control" formControlName="baseRole">
               <option value="MEMBER">Membre</option>
               <option value="CONDUCTOR">Chef d’orchestre</option>
@@ -217,24 +232,9 @@
             </select>
           </div>
 
-          <div class="form-field">
-            <label class="form-label" for="pr-code">
-              Code <span class="form-required">*</span>
-            </label>
-            <input
-              id="pr-code"
-              type="text"
-              class="form-control"
-              [class.is-invalid]="isProfileInvalid('code')"
-              formControlName="code"
-              placeholder="EX_RESPONSABLE_SON"
-            />
-            <app-form-error [control]="profileForm.controls.code" [submitted]="profileSubmitted()" />
-          </div>
-
-          <div class="form-field">
+          <div class="form-field form-field--full">
             <label class="form-label" for="pr-name">
-              Nom <span class="form-required">*</span>
+              Nom du rôle / profil <span class="form-required">*</span>
             </label>
             <input
               id="pr-name"
@@ -242,6 +242,7 @@
               class="form-control"
               [class.is-invalid]="isProfileInvalid('name')"
               formControlName="name"
+              placeholder="Ex. Responsable son, Trésorier adjoint, Chef de pupitre..."
             />
             <app-form-error [control]="profileForm.controls.name" [submitted]="profileSubmitted()" />
           </div>

@@ -53,9 +53,9 @@ export class AdminUpdateUserProfileDto {
   @MaxLength(30)
   phone?: string;
 
-  @ApiPropertyOptional({ enum: Gender })
+  @ApiPropertyOptional({ enum: [Gender.MALE, Gender.FEMALE] })
   @IsOptional()
-  @IsEnum(Gender)
+  @IsIn([Gender.MALE, Gender.FEMALE])
   gender?: Gender;
 
   @ApiPropertyOptional({ nullable: true })

@@ -116,6 +116,17 @@ export class AdminService {
           lastLoginAt: true,
           createdAt: true,
           _count: { select: { memberships: true } },
+          memberships: {
+            where: { status: { not: MembershipStatus.LEFT } },
+            orderBy: [{ status: 'asc' }, { requestedAt: 'desc' }],
+            select: {
+              id: true,
+              role: true,
+              status: true,
+              choir: { select: { id: true, code: true, name: true } },
+              profile: { select: { id: true, name: true } },
+            },
+          },
         },
       }),
       this.prisma.user.count({ where }),
@@ -371,6 +382,26 @@ export class AdminService {
         _count: {
           select: { memberships: true, songs: true, events: true },
         },
+        memberships: {
+          where: {
+            role: ChoirRole.PRESIDENT,
+            status: MembershipStatus.ACTIVE,
+          },
+          take: 1,
+          select: {
+            id: true,
+            memberNameSnapshot: true,
+            userId: true,
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+              },
+            },
+          },
+        },
       },
     });
   }
@@ -440,6 +471,30 @@ export class AdminService {
         PublicErrorMessages.NOT_FOUND,
         HttpStatus.NOT_FOUND,
         ErrorCode.RESOURCE_NOT_FOUND,
+      );
+    }
+
+    const existingPresident = await this.prisma.choirMembership.findFirst({
+      where: {
+        choirId: choir.id,
+        role: ChoirRole.PRESIDENT,
+        status: {
+          in: [
+            MembershipStatus.ACTIVE,
+            MembershipStatus.SUSPENDED,
+            MembershipStatus.PENDING,
+          ],
+        },
+        userId: { not: user.id },
+      },
+      select: { id: true },
+    });
+
+    if (existingPresident) {
+      throw new AppException(
+        PublicErrorMessages.PRESIDENT_ALREADY_EXISTS,
+        HttpStatus.CONFLICT,
+        ErrorCode.PRESIDENT_ALREADY_EXISTS,
       );
     }
 
@@ -661,6 +716,30 @@ export class AdminService {
 
     const now = new Date();
     const nextStatus = dto.status ?? MembershipStatus.ACTIVE;
+
+    if (
+      resolvedRole === ChoirRole.PRESIDENT &&
+      nextStatus !== MembershipStatus.REJECTED &&
+      nextStatus !== MembershipStatus.LEFT
+    ) {
+      const existingPresident = await this.prisma.choirMembership.findFirst({
+        where: {
+          choirId: choir.id,
+          role: ChoirRole.PRESIDENT,
+          status: { in: [MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED, MembershipStatus.PENDING] },
+          userId: { not: user.id },
+        },
+        select: { id: true },
+      });
+      if (existingPresident) {
+        throw new AppException(
+          PublicErrorMessages.PRESIDENT_ALREADY_EXISTS,
+          HttpStatus.CONFLICT,
+          ErrorCode.PRESIDENT_ALREADY_EXISTS,
+        );
+      }
+    }
+
     const membership = await this.prisma.choirMembership.upsert({
       where: { userId_choirId: { userId: user.id, choirId: choir.id } },
       update: {
@@ -736,6 +815,7 @@ export class AdminService {
     let nextRole = dto.role ?? existing.role;
     let nextProfileId =
       dto.profileId === undefined ? existing.profileId : dto.profileId;
+    const nextStatus = dto.status ?? existing.status;
 
     if (dto.profileId) {
       const profile = await this.prisma.choirProfile.findFirst({
@@ -755,6 +835,29 @@ export class AdminService {
       }
       nextProfileId = profile.id;
       nextRole = dto.role ?? profile.baseRole;
+    }
+
+    if (
+      nextRole === ChoirRole.PRESIDENT &&
+      nextStatus !== MembershipStatus.REJECTED &&
+      nextStatus !== MembershipStatus.LEFT
+    ) {
+      const existingPresident = await this.prisma.choirMembership.findFirst({
+        where: {
+          choirId,
+          role: ChoirRole.PRESIDENT,
+          status: { in: [MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED, MembershipStatus.PENDING] },
+          id: { not: existing.id },
+        },
+        select: { id: true },
+      });
+      if (existingPresident) {
+        throw new AppException(
+          PublicErrorMessages.PRESIDENT_ALREADY_EXISTS,
+          HttpStatus.CONFLICT,
+          ErrorCode.PRESIDENT_ALREADY_EXISTS,
+        );
+      }
     }
 
     const updated = await this.prisma.choirMembership.update({
@@ -795,6 +898,68 @@ export class AdminService {
     return updated;
   }
 
+  async removeChoirMembership(
+    choirId: string,
+    membershipId: string,
+    adminUserId: string,
+    meta: { requestId?: string; ipAddress?: string },
+  ): Promise<{ removed: boolean }> {
+    const existing = await this.prisma.choirMembership.findFirst({
+      where: { id: membershipId, choirId },
+      select: { id: true, status: true, userId: true, role: true },
+    });
+
+    if (!existing) {
+      throw new AppException(
+        PublicErrorMessages.NOT_FOUND,
+        HttpStatus.NOT_FOUND,
+        ErrorCode.RESOURCE_NOT_FOUND,
+      );
+    }
+
+    if (existing.status === MembershipStatus.LEFT) {
+      throw new AppException(
+        PublicErrorMessages.INVALID_REQUEST_DATA,
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.BUSINESS_RULE_VIOLATION,
+      );
+    }
+
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.membershipPermissionOverride.deleteMany({
+        where: { membershipId: existing.id },
+      });
+
+      await tx.choirMembership.update({
+        where: { id: existing.id },
+        data: {
+          status: MembershipStatus.LEFT,
+          role: ChoirRole.MEMBER,
+          profileId: null,
+          reviewedById: adminUserId,
+          reviewedAt: now,
+        },
+      });
+    });
+
+    await this.auditLogService.record({
+      requestId: meta.requestId,
+      actorUserId: adminUserId,
+      choirId,
+      action: 'ADMIN_CHOIR_MEMBER_REMOVED',
+      targetType: 'ChoirMembership',
+      targetId: existing.id,
+      ipAddress: meta.ipAddress,
+      metadata: {
+        removedUserId: existing.userId,
+        previousRole: existing.role,
+      },
+    });
+
+    return { removed: true };
+  }
+
   async listAuditLogs(query: AdminAuditLogsQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 15;
@@ -813,6 +978,9 @@ export class AdminService {
         skip,
         take: limit,
         orderBy: { createdAt: 'desc' },
+        include: {
+          choir: { select: { id: true, code: true, name: true } },
+        },
       }),
       this.prisma.auditLog.count({ where }),
     ]);

@@ -31,6 +31,7 @@ export const ErrorCode = {
 
   // Règles métier
   BUSINESS_RULE_VIOLATION: 'BUSINESS_RULE_VIOLATION',
+  PRESIDENT_ALREADY_EXISTS: 'PRESIDENT_ALREADY_EXISTS',
   FILE_VALIDATION_ERROR: 'FILE_VALIDATION_ERROR',
   STORAGE_ERROR: 'STORAGE_ERROR',
 } as const;
@@ -49,4 +50,5 @@ export const PublicErrorMessages = {
   PLEASE_RELOGIN: 'Veuillez vous reconnecter.',
   ACCESS_TOKEN_EXPIRED: 'Votre session temporaire a expiré.',
   CONFLICT: 'Cette opération est en conflit avec des données existantes.',
+  PRESIDENT_ALREADY_EXISTS: 'Cette chorale possède déjà un président actif.',
 } as const;

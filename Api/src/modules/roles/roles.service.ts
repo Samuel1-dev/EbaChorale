@@ -54,15 +54,16 @@ export class RolesService {
       }),
       this.prisma.choirProfile.findMany({
         where: {
-          isActive: true,
           OR: [{ choirId: null }, { choirId }],
         },
         orderBy: [{ choirId: 'asc' }, { name: 'asc' }],
         include: {
+          choir: { select: { id: true, code: true, name: true } },
           permissions: {
             where: { isGranted: true },
             select: { permission: true },
           },
+          _count: { select: { memberships: true } },
         },
       }),
     ]);
@@ -88,12 +89,14 @@ export class RolesService {
       customProfiles: profiles.map((p) => ({
         id: p.id,
         choirId: p.choirId,
+        choir: p.choir,
         isGlobal: p.choirId === null,
         code: p.code,
         name: p.name,
         description: p.description,
         baseRole: p.baseRole,
         isActive: p.isActive,
+        membersCount: p._count.memberships,
         permissions: p.permissions.map((perm) => perm.permission),
       })),
       availablePermissions: ALL_CHOIR_PERMISSIONS,
@@ -207,11 +210,69 @@ export class RolesService {
     }));
   }
 
+  private buildProfileCodeFromName(name: string): string {
+    const normalized = name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    const prefixed = /^[A-Z]/.test(normalized)
+      ? normalized
+      : `ROLE_${normalized || 'PROFIL'}`;
+    return prefixed.slice(0, 52).padEnd(2, 'X');
+  }
+
+  private async resolveUniqueProfileCode(
+    choirId: string | null,
+    name: string,
+    explicitCode?: string,
+  ): Promise<string> {
+    const cleaned = explicitCode?.trim().toUpperCase();
+    if (cleaned) {
+      const existing = await this.prisma.choirProfile.findFirst({
+        where: { choirId, code: cleaned },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new AppException(
+          PublicErrorMessages.CONFLICT,
+          HttpStatus.CONFLICT,
+          ErrorCode.CONFLICT,
+        );
+      }
+      return cleaned;
+    }
+
+    const baseCode = this.buildProfileCodeFromName(name);
+    for (let index = 1; index <= 50; index += 1) {
+      const candidate =
+        index === 1 ? baseCode : `${baseCode.slice(0, 54)}_${index}`;
+      const existing = await this.prisma.choirProfile.findFirst({
+        where: { choirId, code: candidate },
+        select: { id: true },
+      });
+      if (!existing) {
+        return candidate;
+      }
+    }
+
+    return `${baseCode.slice(0, 44)}_${Date.now().toString().slice(-6)}`;
+  }
+
   async createProfile(
     actorUserId: string,
     dto: CreateChoirProfileDto,
     meta: { requestId?: string; ipAddress?: string },
   ) {
+    if (dto.baseRole === ChoirRole.PRESIDENT) {
+      throw new AppException(
+        PublicErrorMessages.INVALID_REQUEST_DATA,
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.BUSINESS_RULE_VIOLATION,
+      );
+    }
+
     const targetChoirId = dto.choirId ?? null;
     if (targetChoirId) {
       const choir = await this.prisma.choir.findUnique({
@@ -227,22 +288,11 @@ export class RolesService {
       }
     }
 
-    const code = dto.code.trim().toUpperCase();
-    const existing = await this.prisma.choirProfile.findFirst({
-      where: {
-        choirId: targetChoirId,
-        code,
-      },
-      select: { id: true },
-    });
-
-    if (existing) {
-      throw new AppException(
-        PublicErrorMessages.CONFLICT,
-        HttpStatus.CONFLICT,
-        ErrorCode.CONFLICT,
-      );
-    }
+    const code = await this.resolveUniqueProfileCode(
+      targetChoirId,
+      dto.name,
+      dto.code,
+    );
 
     const grantedSet = new Set(dto.permissions);
 
@@ -323,6 +373,14 @@ export class RolesService {
         PublicErrorMessages.NOT_FOUND,
         HttpStatus.NOT_FOUND,
         ErrorCode.RESOURCE_NOT_FOUND,
+      );
+    }
+
+    if (dto.baseRole === ChoirRole.PRESIDENT) {
+      throw new AppException(
+        PublicErrorMessages.INVALID_REQUEST_DATA,
+        HttpStatus.BAD_REQUEST,
+        ErrorCode.BUSINESS_RULE_VIOLATION,
       );
     }
 

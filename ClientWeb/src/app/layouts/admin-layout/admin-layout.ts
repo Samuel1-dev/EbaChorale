@@ -203,7 +203,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
         firstName: me.firstName,
         lastName: me.lastName,
         phone: me.phone,
-        gender: me.gender,
+        gender: me.gender === 'FEMALE' ? 'FEMALE' : 'MALE',
       });
     }
     this.profileModalOpen.set(true);

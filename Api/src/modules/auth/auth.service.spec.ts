@@ -324,7 +324,7 @@ describe('AuthService', () => {
         lastName: 'Principal',
         email: 'admin@ebachorale.local',
         phone: '+0000000000',
-        gender: Gender.OTHER,
+        gender: Gender.MALE,
         passwordHash,
         isEmailVerified: true,
         isSuperAdmin: true,

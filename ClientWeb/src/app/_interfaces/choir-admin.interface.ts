@@ -17,6 +17,17 @@ export interface AdminChoirSummary {
     rehearsals?: number;
     contributionCampaigns?: number;
   };
+  memberships?: Array<{
+    id: string;
+    memberNameSnapshot: string;
+    userId: string | null;
+    user: {
+      id: string;
+      firstName: string;
+      lastName: string;
+      email: string;
+    } | null;
+  }>;
 }
 
 export interface AdminDashboardData {
@@ -69,7 +80,7 @@ export interface ChoirRolesResponse {
 
 export interface CreateChoirProfileRequest {
   choirId?: string | null;
-  code: string;
+  code?: string;
   name: string;
   description?: string;
   baseRole: ChoirRole;

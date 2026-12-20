@@ -5,7 +5,6 @@ import { ApiSuccessResponse, PaginatedResult } from '../_interfaces/api-response
 import { AdminUserProfile } from '../_interfaces/auth.interface';
 import {
   AdminListUsersParams,
-  AdminUpdateUserProfileRequest,
   AdminUpdateUserStatusRequest,
   AdminUserListItem,
   ChangeMyPasswordRequest,
@@ -32,18 +31,6 @@ export class UsersService {
       .get<ApiSuccessResponse<PaginatedResult<AdminUserListItem>>>(
         `${this.apiUrl}${API_PATHS.admin.users}`,
         { params },
-      )
-      .pipe(map((res) => res.data));
-  }
-
-  updateUserProfile(
-    userId: string,
-    payload: AdminUpdateUserProfileRequest,
-  ): Observable<AdminUserProfile> {
-    return this.http
-      .patch<ApiSuccessResponse<AdminUserProfile>>(
-        `${this.apiUrl}${API_PATHS.admin.userById(userId)}`,
-        payload,
       )
       .pipe(map((res) => res.data));
   }

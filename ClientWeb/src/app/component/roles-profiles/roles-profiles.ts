@@ -64,19 +64,12 @@ export class RolesProfilesComponent implements OnInit {
 
   protected readonly profileForm = this.fb.nonNullable.group({
     choirId: [''],
-    code: [
-      '',
-      [
-        CustomValidators.requiredField('Le code du profil'),
-        CustomValidators.profileCodeFormat(),
-      ],
-    ],
     name: [
       '',
       [
-        CustomValidators.requiredField('Le nom du profil'),
-        CustomValidators.minChars(2, 'Le nom du profil'),
-        CustomValidators.maxChars(80, 'Le nom du profil'),
+        CustomValidators.requiredField('Le nom du rôle ou profil'),
+        CustomValidators.minChars(2, 'Le nom du rôle ou profil'),
+        CustomValidators.maxChars(80, 'Le nom du rôle ou profil'),
       ],
     ],
     description: ['', [CustomValidators.maxChars(300, 'La description')]],
@@ -161,19 +154,25 @@ export class RolesProfilesComponent implements OnInit {
       });
   }
 
-  protected openCreateProfileModal(): void {
+  protected openCreateProfileModal(prefillRole?: StandardRoleEntry): void {
     this.editingProfile.set(null);
     this.profileModalOpen.set(true);
     this.profileSubmitted.set(false);
     this.profileError.set(null);
-    this.selectedProfilePerms.set(new Set(['CHOIR_READ', 'MEMBER_READ', 'MUSIC_READ']));
-    this.profileForm.controls.code.enable();
+    this.selectedProfilePerms.set(
+      new Set(
+        prefillRole?.permissions.length
+          ? prefillRole.permissions
+          : ['CHOIR_READ', 'MEMBER_READ', 'MUSIC_READ'],
+      ),
+    );
+    const safeBaseRole =
+      prefillRole && prefillRole.role !== 'PRESIDENT' ? prefillRole.role : 'MEMBER';
     this.profileForm.reset({
       choirId: this.selectedChoirId(),
-      code: '',
       name: '',
       description: '',
-      baseRole: 'MEMBER',
+      baseRole: safeBaseRole,
       isActive: true,
     });
   }
@@ -186,13 +185,11 @@ export class RolesProfilesComponent implements OnInit {
     this.selectedProfilePerms.set(new Set(profile.permissions));
     this.profileForm.reset({
       choirId: profile.choirId ?? '',
-      code: profile.code,
       name: profile.name,
       description: profile.description ?? '',
-      baseRole: profile.baseRole,
+      baseRole: profile.baseRole === 'PRESIDENT' ? 'MEMBER' : profile.baseRole,
       isActive: profile.isActive,
     });
-    this.profileForm.controls.code.disable();
   }
 
   protected closeProfileModal(): void {
@@ -207,7 +204,7 @@ export class RolesProfilesComponent implements OnInit {
     this.selectedProfilePerms.set(updated);
   }
 
-  protected isProfileInvalid(controlName: 'code' | 'name' | 'description'): boolean {
+  protected isProfileInvalid(controlName: 'name' | 'description'): boolean {
     return shouldDisplayControlError(
       this.profileForm.controls[controlName],
       this.profileSubmitted(),
@@ -260,7 +257,6 @@ export class RolesProfilesComponent implements OnInit {
     this.rolesProfilesService
       .createProfile({
         choirId: raw.choirId || null,
-        code: raw.code.trim().toUpperCase(),
         name: raw.name.trim(),
         description: raw.description.trim() || undefined,
         baseRole: raw.baseRole,

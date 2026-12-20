@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -12,8 +13,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ChoirRole } from '@prisma/client';
 import { ChoirPermission } from '../../common/constants/permissions';
-import { RequireChoirPermissions } from '../../common/decorators/choir-permissions.decorator';
+import {
+  RequireChoirPermissions,
+  RequireChoirRoles,
+} from '../../common/decorators/choir-permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ResponseMessage } from '../../common/decorators/response-message.decorator';
 import { ChoirMembershipGuard } from '../../common/guards/choir-membership.guard';
@@ -224,5 +229,29 @@ export class MembershipsController {
       requestId: req.requestId,
       ipAddress: req.ip,
     });
+  }
+
+  @Delete('chorales/:choirId/memberships/:membershipId')
+  @UseGuards(ChoirMembershipGuard)
+  @RequireChoirRoles(ChoirRole.PRESIDENT)
+  @RequireChoirPermissions(ChoirPermission.MEMBERSHIP_MANAGE)
+  @ResponseMessage('Membre retiré de la chorale avec succès.')
+  @ApiOperation({
+    summary:
+      'Retirer un membre de la chorale tout en conservant son historique (Président)',
+  })
+  async removeMember(
+    @Param('choirId', SafeUuidPipe) choirId: string,
+    @Param('membershipId', SafeUuidPipe) membershipId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: RequestWithId,
+  ) {
+    return this.membershipsService.removeMember(
+      choirId,
+      membershipId,
+      user.userId,
+      user.isSuperAdmin,
+      { requestId: req.requestId, ipAddress: req.ip },
+    );
   }
 }

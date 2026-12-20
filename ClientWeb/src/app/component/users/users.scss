@@ -13,3 +13,32 @@
   font-size: 0.7rem;
   font-weight: 700;
 }
+
+.membership-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.choir-chip {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 0.18rem 0.55rem;
+  border-radius: 9999px;
+  background-color: #ecfdf5;
+  color: #047857;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.role-line {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-inline {
+  font-weight: 500;
+  color: #64748b;
+  font-size: 0.78rem;
+}

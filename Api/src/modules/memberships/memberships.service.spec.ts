@@ -135,4 +135,48 @@ describe('MembershipsService', () => {
     expect(result.effectivePermissions).toContain('SONG_WRITE');
     expect(result.effectivePermissions).not.toContain('FILE_UPLOAD');
   });
+
+  it("permet au Président de retirer un membre de sa chorale et empêche d'approuver un second président", async () => {
+    prisma.choirMembership.findFirst
+      .mockResolvedValueOnce({
+        id: 'mem-1',
+        choirId: 'choir-1',
+        userId: 'member-2',
+        role: ChoirRole.MEMBER,
+        status: MembershipStatus.ACTIVE,
+      })
+      .mockResolvedValueOnce({
+        id: 'mem-pending',
+        choirId: 'choir-1',
+        userId: 'member-3',
+        role: ChoirRole.MEMBER,
+        status: MembershipStatus.PENDING,
+      })
+      .mockResolvedValueOnce({ id: 'existing-pres' });
+
+    const removed = await service.removeMember(
+      'choir-1',
+      'mem-1',
+      'pres-1',
+      false,
+      {},
+    );
+    expect(removed.removed).toBe(true);
+    expect(prisma.choirMembership.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'mem-1' },
+        data: expect.objectContaining({ status: MembershipStatus.LEFT }),
+      }),
+    );
+
+    await expect(
+      service.approveMembership(
+        'choir-1',
+        'mem-pending',
+        'pres-1',
+        { role: ChoirRole.PRESIDENT },
+        {},
+      ),
+    ).rejects.toMatchObject({ errorCode: ErrorCode.PRESIDENT_ALREADY_EXISTS });
+  });
 });

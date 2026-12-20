@@ -39,7 +39,6 @@ import {
   AdminListUsersQueryDto,
   AdminUpdateChoirDto,
   AdminUpdateMembershipDto,
-  AdminUpdateUserProfileDto,
   AdminUpdateUserStatusDto,
   AdminUpsertMembershipDto,
 } from './dto/admin.dto';
@@ -67,26 +66,6 @@ export class AdminController {
   @ApiOperation({ summary: 'Lister tous les comptes utilisateurs' })
   async listUsers(@Query() query: AdminListUsersQueryDto) {
     return this.adminService.listUsers(query);
-  }
-
-  @Patch('users/:userId')
-  @ResponseMessage('Profil utilisateur complété / mis à jour.')
-  @ApiOperation({
-    summary:
-      'Compléter ou modifier les informations d’un profil utilisateur (Admin général)',
-  })
-  async updateUserProfile(
-    @Param('userId', SafeUuidPipe) targetUserId: string,
-    @CurrentUser() admin: AuthenticatedUser,
-    @Body() dto: AdminUpdateUserProfileDto,
-    @Req() req: RequestWithId,
-  ) {
-    return this.adminService.updateUserProfile(
-      targetUserId,
-      admin.userId,
-      dto,
-      { requestId: req.requestId, ipAddress: req.ip },
-    );
   }
 
   @Patch('users/:userId/status')
@@ -301,6 +280,26 @@ export class AdminController {
       membershipId,
       admin.userId,
       dto,
+      { requestId: req.requestId, ipAddress: req.ip },
+    );
+  }
+
+  @Delete('chorales/:choirId/memberships/:membershipId')
+  @ResponseMessage('Membre retiré de la chorale avec succès.')
+  @ApiOperation({
+    summary:
+      'Retirer un membre de la chorale tout en conservant son historique (Admin général)',
+  })
+  async removeChoirMembership(
+    @Param('choirId', SafeUuidPipe) choirId: string,
+    @Param('membershipId', SafeUuidPipe) membershipId: string,
+    @CurrentUser() admin: AuthenticatedUser,
+    @Req() req: RequestWithId,
+  ) {
+    return this.adminService.removeChoirMembership(
+      choirId,
+      membershipId,
+      admin.userId,
       { requestId: req.requestId, ipAddress: req.ip },
     );
   }

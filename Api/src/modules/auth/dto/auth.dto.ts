@@ -3,6 +3,7 @@ import { DeviceType, Gender } from '@prisma/client';
 import {
   IsEmail,
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -36,8 +37,8 @@ export class RegisterDto {
   @MaxLength(30)
   phone!: string;
 
-  @ApiProperty({ enum: Gender, example: Gender.MALE })
-  @IsEnum(Gender)
+  @ApiProperty({ enum: [Gender.MALE, Gender.FEMALE], example: Gender.MALE })
+  @IsIn([Gender.MALE, Gender.FEMALE])
   gender!: Gender;
 
   @ApiProperty({

@@ -6,7 +6,7 @@ import { UsersService } from '../../services/users.service';
 import { NotificationService } from '../../services/notification.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 
-describe('UsersComponent — recherche en temps réel', () => {
+describe('UsersComponent — liste des comptes et recherche en temps réel', () => {
   let fixture: ComponentFixture<UsersComponent>;
   let mockUsersService: { listUsers: ReturnType<typeof vi.fn> };
 
@@ -16,8 +16,36 @@ describe('UsersComponent — recherche en temps réel', () => {
     mockUsersService = {
       listUsers: vi.fn().mockReturnValue(
         of({
-          items: [],
-          meta: { page: 1, limit: 10, total: 0, totalPages: 1 },
+          items: [
+            {
+              id: 'u-1',
+              firstName: 'Osée',
+              lastName: 'Prego1',
+              email: 'prego1@gmail.com',
+              phone: '+22890000001',
+              gender: 'MALE',
+              isEmailVerified: true,
+              isSuperAdmin: false,
+              status: 'ACTIVE',
+              lastLoginAt: null,
+              createdAt: new Date().toISOString(),
+              _count: { memberships: 1 },
+              memberships: [
+                {
+                  id: 'm-1',
+                  role: 'PRESIDENT',
+                  status: 'ACTIVE',
+                  choir: {
+                    id: 'choir-uuid-1',
+                    code: 'FILS_D_ASAPH',
+                    name: "Fils d'asaph",
+                  },
+                  profile: null,
+                },
+              ],
+            },
+          ],
+          meta: { page: 1, limit: 15, total: 1, totalPages: 1 },
         }),
       ),
     };
@@ -44,6 +72,19 @@ describe('UsersComponent — recherche en temps réel', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('affiche le nom de la chorale et le rôle sans bouton Modifier', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain("Fils d'asaph");
+    expect(text).toContain('Président');
+    expect(text).not.toContain('choir-uuid-1');
+
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('.table-actions button') as NodeListOf<HTMLButtonElement>,
+    ).map((b) => b.textContent?.trim());
+
+    expect(buttons).toEqual(['Désactiver', 'Supprimer']);
   });
 
   it('envoie automatiquement la requête de recherche au fur et à mesure de la saisie', async () => {

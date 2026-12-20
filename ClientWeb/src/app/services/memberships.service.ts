@@ -122,4 +122,15 @@ export class MembershipsService {
       )
       .pipe(map((res) => res.data));
   }
+
+  removeChoirMembership(
+    choirId: string,
+    membershipId: string,
+  ): Observable<{ removed: boolean }> {
+    return this.http
+      .delete<ApiSuccessResponse<{ removed: boolean }>>(
+        `${this.apiUrl}${API_PATHS.admin.choraleMembershipById(choirId, membershipId)}`,
+      )
+      .pipe(map((res) => res.data));
+  }
 }

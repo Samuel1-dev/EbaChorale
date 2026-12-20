@@ -38,6 +38,15 @@
           {{ choir.description || 'Aucune description renseignée pour cette chorale.' }}
         </p>
 
+        <div class="choir-president-line">
+          <span class="cell-secondary">Président actuel :</span>
+          @if (getCurrentPresident(choir); as pres) {
+            <span class="cell-primary">{{ pres.memberNameSnapshot }}</span>
+          } @else {
+            <span class="cell-secondary">Aucun président actif</span>
+          }
+        </div>
+
         <div class="choir-metrics">
           <div class="choir-metric">
             <strong>{{ choir._count.memberships }}</strong>
@@ -57,8 +66,16 @@
           <button type="button" class="btn btn--secondary btn--sm" (click)="openEditChoir(choir)">
             Modifier infos
           </button>
-          <button type="button" class="btn btn--secondary btn--sm" (click)="openPresidentModal(choir)">
-            Nommer président
+          <button
+            type="button"
+            class="btn btn--secondary btn--sm"
+            [disabled]="!!getCurrentPresident(choir)"
+            (click)="openPresidentModal(choir)"
+          >
+            {{ getCurrentPresident(choir) ? 'Président en poste' : 'Nommer président' }}
+          </button>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="openMembersModal(choir)">
+            Membres
           </button>
           <button type="button" class="btn btn--primary btn--sm" (click)="openAssignMemberModal(choir)">
             Affecter un membre
@@ -139,6 +156,9 @@
       }
 
       <form novalidate [formGroup]="presidentForm" (ngSubmit)="submitPresident()">
+        <p class="cell-secondary" style="margin: 0 0 0.9rem;">
+          Une chorale ne peut avoir qu’un seul président actif. Pour changer de président, retirez d’abord le président actuel ou modifiez son rôle.
+        </p>
         <div class="form-field">
           <label class="form-label" for="p-userId">
             Sélectionner un utilisateur actif <span class="form-required">*</span>
@@ -212,7 +232,9 @@
               Rôle dans la chorale <span class="form-required">*</span>
             </label>
             <select id="a-role" class="form-control" formControlName="role">
-              <option value="PRESIDENT">Président</option>
+              <option value="PRESIDENT" [disabled]="!!getCurrentPresident(target)">
+                Président{{ getCurrentPresident(target) ? ' (déjà pourvu)' : '' }}
+              </option>
               <option value="TREASURER">Trésorier</option>
               <option value="SECRETARY">Secrétaire</option>
               <option value="CONDUCTOR">Chef d’orchestre</option>
@@ -264,6 +286,72 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+}
+
+@if (membersModalChoir(); as choir) {
+  <div class="modal-backdrop" (click)="closeMembersModal()">
+    <div class="modal-card modal-card--lg" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h2 class="modal-title">Membres actifs — {{ choir.name }}</h2>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeMembersModal()">Fermer</button>
+      </div>
+
+      @if (choirMembersError()) {
+        <app-error-state [message]="choirMembersError()!" (retry)="loadChoirMembers(choir.id, choirMembersPage())" />
+      } @else if (choirMembers().length === 0) {
+        <app-empty-state
+          title="Aucun membre actif"
+          description="Cette chorale ne compte actuellement aucun membre actif."
+        />
+      } @else {
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Membre</th>
+                <th>Rôle</th>
+                <th>Statut</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of choirMembers(); track m.id) {
+                <tr>
+                  <td>
+                    <span class="cell-primary">{{ m.memberNameSnapshot }}</span>
+                    <span class="cell-secondary">{{ m.user?.email || '—' }}</span>
+                  </td>
+                  <td>{{ m.role | choirRoleLabel }}</td>
+                  <td>
+                    <app-status-badge
+                      [label]="m.status | membershipStatusLabel"
+                      variant="success"
+                    />
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="btn btn--danger-outline btn--sm"
+                      (click)="removeMemberFromChoir(m)"
+                    >
+                      Retirer
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <app-pagination
+          [currentPage]="choirMembersPage()"
+          [totalPages]="choirMembersTotalPages()"
+          [totalItems]="choirMembersTotalItems()"
+          (pageChange)="loadChoirMembers(choir.id, $event)"
+        />
+      }
     </div>
   </div>
 }

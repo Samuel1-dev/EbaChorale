@@ -7,6 +7,7 @@ import { MembershipsService } from '../../services/memberships.service';
 import { ChoirsService } from '../../services/choirs.service';
 import { RolesProfilesService } from '../../services/roles-profiles.service';
 import { NotificationService } from '../../services/notification.service';
+import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import {
   AdminChoirSummary,
   AdminMembershipItem,
@@ -45,6 +46,7 @@ export class MembershipsComponent implements OnInit {
   private readonly choirsService = inject(ChoirsService);
   private readonly rolesProfilesService = inject(RolesProfilesService);
   private readonly notificationService = inject(NotificationService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly reloadPage$ = new Subject<number>();
@@ -402,6 +404,47 @@ export class MembershipsComponent implements OnInit {
           this.modalError.set(extractUserErrorMessage(err));
         },
       });
+  }
+
+  protected choirHasOtherPresident(choirId: string, currentMembershipId?: string): boolean {
+    const choir = this.choirs().find((c) => c.id === choirId);
+    const activePresident = choir?.memberships?.[0];
+    if (!activePresident) {
+      return false;
+    }
+    return activePresident.id !== currentMembershipId;
+  }
+
+  protected async removeMembership(item: AdminMembershipItem): Promise<void> {
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Retirer de la chorale',
+      message: `Voulez-vous vraiment retirer ${item.memberNameSnapshot} de la chorale ${item.choir?.name || ''} ? Son historique (présences, cotisations) sera conservé.`,
+      confirmLabel: 'Retirer de la chorale',
+      cancelLabel: 'Annuler',
+      tone: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.membershipsService.removeChoirMembership(item.choirId, item.id).subscribe({
+      next: () => {
+        this.notificationService.success(
+          `${item.memberNameSnapshot} a été retiré(e) de la chorale.`,
+        );
+        this.choirsService.listChoirs().subscribe({
+          next: (items) => this.choirs.set(items),
+          error: () => {
+            // Non bloquant
+          },
+        });
+        this.loadMemberships(this.page());
+      },
+      error: () => {
+        // Notifié par ErrorInterceptor
+      },
+    });
   }
 
   private loadChoirProfiles(choirId: string): void {

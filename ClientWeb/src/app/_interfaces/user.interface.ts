@@ -1,4 +1,19 @@
-import { Gender, UserStatus } from './auth.interface';
+import { ChoirCode, ChoirRole, Gender, MembershipStatus, UserStatus } from './auth.interface';
+
+export interface AdminUserMembershipSummary {
+  id: string;
+  role: ChoirRole;
+  status: MembershipStatus;
+  choir: {
+    id: string;
+    code: ChoirCode;
+    name: string;
+  };
+  profile: {
+    id: string;
+    name: string;
+  } | null;
+}
 
 export interface AdminUserListItem {
   id: string;
@@ -15,6 +30,7 @@ export interface AdminUserListItem {
   _count: {
     memberships: number;
   };
+  memberships?: AdminUserMembershipSummary[];
 }
 
 export interface AdminListUsersParams {
@@ -22,15 +38,6 @@ export interface AdminListUsersParams {
   limit?: number;
   search?: string;
   status?: UserStatus | '';
-}
-
-export interface AdminUpdateUserProfileRequest {
-  firstName?: string;
-  lastName?: string;
-  phone?: string;
-  gender?: Gender;
-  isEmailVerified?: boolean;
-  status?: UserStatus;
 }
 
 export interface AdminUpdateUserStatusRequest {

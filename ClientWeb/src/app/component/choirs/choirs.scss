@@ -46,6 +46,16 @@
   flex: 1;
 }
 
+.choir-president-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.625rem;
+  background-color: #ecfdf5;
+}
+
 .choir-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

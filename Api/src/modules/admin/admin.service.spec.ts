@@ -22,8 +22,13 @@ describe('AdminService', () => {
       session: { updateMany: jest.fn() },
       refreshTokenRecord: { updateMany: jest.fn() },
       choirMembership: {
+        findFirst: jest.fn(),
         updateMany: jest.fn(),
         upsert: jest.fn(),
+        update: jest.fn(),
+      },
+      membershipPermissionOverride: {
+        deleteMany: jest.fn(),
       },
       $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
         cb(prisma),
@@ -117,5 +122,74 @@ describe('AdminService', () => {
     expect(membership.role).toBe('CONDUCTOR');
     expect(membership.profileId).toBe('prof-1');
     expect(membership.voicePart).toBe('Alto');
+  });
+
+  it("empêche d'avoir deux présidents simultanément dans la même chorale", async () => {
+    prisma.choir.findUnique.mockResolvedValue({ id: 'choir-1' });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-3',
+      firstName: 'Paul',
+      lastName: 'Mensah',
+    });
+    prisma.choirMembership.findFirst.mockResolvedValue({ id: 'existing-pres' });
+
+    await expect(
+      service.upsertChoirMembership(
+        'choir-1',
+        'admin-1',
+        { userId: 'user-3', role: 'PRESIDENT' },
+        {},
+      ),
+    ).rejects.toMatchObject({ errorCode: ErrorCode.PRESIDENT_ALREADY_EXISTS });
+  });
+
+  it("refuse de nommer un deuxième président si un président est déjà actif dans la chorale", async () => {
+    prisma.choir.findUnique.mockResolvedValue({ id: 'choir-1' });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-3',
+      firstName: 'Paul',
+      lastName: 'Mensah',
+      status: UserStatus.ACTIVE,
+    });
+    prisma.choirMembership.findFirst.mockResolvedValue({ id: 'existing-pres' });
+
+    await expect(
+      service.assignChoirPresident('choir-1', 'admin-1', { userId: 'user-3' }, {}),
+    ).rejects.toMatchObject({ errorCode: ErrorCode.PRESIDENT_ALREADY_EXISTS });
+  });
+
+  it("permet à l'Admin principal de retirer un membre de la chorale en conservant l'historique", async () => {
+    prisma.choirMembership.findFirst.mockResolvedValue({
+      id: 'mem-2',
+      status: MembershipStatus.ACTIVE,
+      userId: 'user-2',
+      role: 'MEMBER',
+    });
+    prisma.choirMembership.update.mockResolvedValue({
+      id: 'mem-2',
+      status: MembershipStatus.LEFT,
+    });
+
+    const res = await service.removeChoirMembership(
+      'choir-1',
+      'mem-2',
+      'admin-1',
+      {},
+    );
+
+    expect(res.removed).toBe(true);
+    expect(prisma.membershipPermissionOverride.deleteMany).toHaveBeenCalledWith({
+      where: { membershipId: 'mem-2' },
+    });
+    expect(prisma.choirMembership.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'mem-2' },
+        data: expect.objectContaining({
+          status: MembershipStatus.LEFT,
+          role: 'MEMBER',
+          profileId: null,
+        }),
+      }),
+    );
   });
 });

@@ -110,7 +110,7 @@
                     >
                       Refuser
                     </button>
-                  } @else {
+                  } @else if (item.status !== 'LEFT' && item.status !== 'REJECTED') {
                     <button
                       type="button"
                       class="btn btn--secondary btn--sm"
@@ -125,6 +125,15 @@
                     >
                       Permissions
                     </button>
+                    <button
+                      type="button"
+                      class="btn btn--danger-outline btn--sm"
+                      (click)="removeMembership(item)"
+                    >
+                      Retirer
+                    </button>
+                  } @else {
+                    <span class="cell-secondary">Archivé</span>
                   }
                 </div>
               </td>
@@ -162,7 +171,9 @@
             <option value="SECRETARY">Secrétaire</option>
             <option value="TREASURER">Trésorier</option>
             <option value="SPIRITUAL_ADVISOR">Conseiller spirituel</option>
-            <option value="PRESIDENT">Président</option>
+            <option value="PRESIDENT" [disabled]="choirHasOtherPresident(target.choirId)">
+              Président{{ choirHasOtherPresident(target.choirId) ? ' (déjà pourvu)' : '' }}
+            </option>
           </select>
         </div>
         <div class="form-field">
@@ -234,7 +245,9 @@
           <div class="form-field">
             <label class="form-label" for="em-role">Rôle</label>
             <select id="em-role" class="form-control" formControlName="role">
-              <option value="PRESIDENT">Président</option>
+              <option value="PRESIDENT" [disabled]="choirHasOtherPresident(target.choirId, target.id)">
+                Président{{ choirHasOtherPresident(target.choirId, target.id) ? ' (déjà pourvu)' : '' }}
+              </option>
               <option value="TREASURER">Trésorier</option>
               <option value="SECRETARY">Secrétaire</option>
               <option value="CONDUCTOR">Chef d’orchestre</option>

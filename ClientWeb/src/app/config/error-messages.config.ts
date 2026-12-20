@@ -35,6 +35,8 @@ export const USER_ERROR_MESSAGES: Record<string, string> = {
     "Accès réservé exclusivement à l'administrateur général.",
   BUSINESS_RULE_VIOLATION:
     "Cette opération ne respecte pas les règles de gestion de la plateforme.",
+  PRESIDENT_ALREADY_EXISTS:
+    'Cette chorale possède déjà un président actif. Un seul président est autorisé par chorale.',
   INTERNAL_SERVER_ERROR:
     'Une erreur serveur est survenue. Veuillez réessayer ultérieurement.',
 };

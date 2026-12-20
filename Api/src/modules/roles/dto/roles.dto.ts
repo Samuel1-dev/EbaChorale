@@ -32,14 +32,14 @@ export class CreateChoirProfileDto {
   @IsUUID()
   choirId?: string | null;
 
-  @ApiProperty({ example: 'CHEF_PUPITRE' })
+  @ApiPropertyOptional({ example: 'CHEF_PUPITRE' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(60)
   @Matches(/^[A-Z][A-Z0-9_]{1,59}$/, {
     message: 'Profile code format invalid',
   })
-  code!: string;
+  code?: string;
 
   @ApiProperty({ example: 'Chef de pupitre' })
   @IsString()

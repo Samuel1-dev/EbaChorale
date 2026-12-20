@@ -56,6 +56,7 @@
           <tr>
             <th>Date</th>
             <th>Action</th>
+            <th>Chorale</th>
             <th>Cible</th>
             <th>Adresse IP</th>
             <th>Détails</th>
@@ -68,6 +69,7 @@
               <td>
                 <span class="action-code">{{ item.action }}</span>
               </td>
+              <td>{{ item.choir?.name || 'Plateforme' }}</td>
               <td>
                 <span class="cell-primary">{{ item.targetType }}</span>
                 <span class="cell-secondary">{{ item.targetId || '—' }}</span>

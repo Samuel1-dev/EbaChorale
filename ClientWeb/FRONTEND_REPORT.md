@@ -105,10 +105,10 @@ src/
 ### Composants fonctionnels (`src/app/component/`)
 - `LoginComponent` : Connexion administrateur (`/api/v1/admin/auth/login` en mode cookie + CSRF), affichage des erreurs inline et blocage d’envoi si invalide.
 - `DashboardComponent` : 4 cartes KPI (comptes globaux, sessions actives, chorales EBA, adhésions en attente), synthèse des 3 chorales et tableau paginé des demandes d’adhésion `PENDING`.
-- `UsersComponent` : Recherche, filtre par statut, tableau paginé des comptes globaux, modale de modification/complétion de profil, activation/désactivation et suppression définitive avec confirmation.
-- `ChoirsComponent` : Vue des 3 chorales, modification d’informations, nomination du président et affectation directe d’un membre avec rôle/profil personnalisé.
-- `MembershipsComponent` : Suivi multi-chorales des demandes et appartenances, approbation (avec choix rôle/profil), refus motivé, mise à jour rôle/statut/pupitre et gestion des permissions individuelles (`grant`/`revoke`/`resetToRole`).
-- `RolesProfilesComponent` : Configuration par chorale des permissions des rôles standards et CRUD des profils personnalisés (globaux ou rattachés à une chorale).
+- `UsersComponent` : Recherche en temps réel, filtre par statut, tableau paginé des comptes globaux affichant pour chaque utilisateur le **nom de sa chorale** et son **rôle** (sans bouton ni modale de modification de profil utilisateur), activation/désactivation et suppression définitive avec confirmation.
+- `ChoirsComponent` : Vue des 3 chorales avec affichage du **président actuel**, modification d’informations, nomination du président (bloquée si un président est déjà actif), liste paginée des membres avec retrait possible, et affectation directe d’un membre avec rôle/profil personnalisé.
+- `MembershipsComponent` : Suivi multi-chorales des demandes et appartenances, approbation (avec choix rôle/profil), refus motivé, mise à jour rôle/statut/pupitre, dérogations individuelles de permissions (`grant`/`revoke`/`resetToRole`) et retrait d’un membre de la chorale (avec confirmation et conservation des historiques).
+- `RolesProfilesComponent` : Configuration par chorale des permissions des rôles standards, duplication/création de rôles et profils personnalisés sans saisie manuelle de code technique (généré côté backend), et suppression sécurisée.
 - `AuditLogsComponent` : Consultation paginée des journaux d’audit filtrables par chorale et code d’action, avec modale d’inspection JSON.
 - `SettingsComponent` : Mise à jour du profil administrateur, changement de mot de passe (avec validation croisée) et gestion/révocation des sessions actives (y compris déconnexion de tous les appareils).
 - `NotFoundComponent` et `ServerErrorComponent` : Pages d’erreur dédiées en français.
@@ -166,7 +166,7 @@ Ordre configuré : `loadingInterceptor`, `errorInterceptor`, `authInterceptor` (
 Commandes exécutées sur `D:\Projet\EBA APP\ClientWeb` après les dernières modifications :
 1. **`npx tsc --noEmit`** : terminé avec code `0` (aucune erreur TypeScript).
 2. **`npm run build`** (`ng build`, configuration `production` par défaut) : build réussi avec code `0` dans `dist/eba-admin-web` (1 avertissement de budget CSS uniquement sur `admin-layout.scss` à `4.93 kB` pour un seuil warning de `4.00 kB`, sous le seuil erreur de `8.00 kB`).
-3. **`npm test -- --watch=false`** (`ng test --watch=false` via Vitest) : **9 fichiers de tests passés (9/9), 22 tests passés (22/22)** :
+3. **`npm test -- --watch=false`** (`ng test --watch=false` via Vitest) : **9 fichiers de tests passés (9/9), 23 tests passés (23/23)** :
    - `src/app/shared/validators/custom-validators.spec.ts` (5 tests passés)
    - `src/app/shared/components/pagination/pagination.spec.ts` (2 tests passés)
    - `src/app/guards/auth.guard.spec.ts` (3 tests passés)
@@ -175,7 +175,7 @@ Commandes exécutées sur `D:\Projet\EBA APP\ClientWeb` après les dernières mo
    - `src/app/services/auth.service.spec.ts` (2 tests passés)
    - `src/app/app.spec.ts` (2 tests passés)
    - `src/app/layouts/admin-layout/admin-layout.spec.ts` (3 tests passés)
-   - `src/app/component/users/users.spec.ts` (1 test passé)
+   - `src/app/component/users/users.spec.ts` (2 tests passés)
 
 Audit complémentaire sur `src/app/` :
 - Aucun attribut HTML5 `required`, `minlength` ou `maxlength` dans les templates HTML.

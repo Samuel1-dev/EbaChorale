@@ -7,10 +7,14 @@ import { UsersService } from '../../services/users.service';
 import { RolesProfilesService } from '../../services/roles-profiles.service';
 import { MembershipsService } from '../../services/memberships.service';
 import { NotificationService } from '../../services/notification.service';
+import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import {
   AdminChoirSummary,
+  AdminMembershipItem,
   CustomProfileItem,
 } from '../../_interfaces/choir-admin.interface';
+import { ChoirRoleLabelPipe, MembershipStatusLabelPipe } from '../../shared/pipes/french-labels.pipe';
+import { PaginationComponent } from '../../shared/components/pagination/pagination';
 import { AdminUserListItem } from '../../_interfaces/user.interface';
 import { ChoirRole, MembershipStatus } from '../../_interfaces/auth.interface';
 import { extractUserErrorMessage } from '../../interceptors/error.interceptor';
@@ -27,7 +31,10 @@ import { FormErrorComponent } from '../../shared/components/form-error/form-erro
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
+    ChoirRoleLabelPipe,
+    MembershipStatusLabelPipe,
     StatusBadgeComponent,
+    PaginationComponent,
     EmptyStateComponent,
     ErrorStateComponent,
     FormErrorComponent,
@@ -41,6 +48,7 @@ export class ChoirsComponent implements OnInit {
   private readonly rolesProfilesService = inject(RolesProfilesService);
   private readonly membershipsService = inject(MembershipsService);
   private readonly notificationService = inject(NotificationService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly fb = inject(FormBuilder);
 
   protected readonly choirs = signal<AdminChoirSummary[]>([]);
@@ -62,6 +70,13 @@ export class ChoirsComponent implements OnInit {
   protected readonly assignSubmitted = signal(false);
   protected readonly assignSaving = signal(false);
   protected readonly assignError = signal<string | null>(null);
+
+  protected readonly membersModalChoir = signal<AdminChoirSummary | null>(null);
+  protected readonly choirMembers = signal<AdminMembershipItem[]>([]);
+  protected readonly choirMembersError = signal<string | null>(null);
+  protected readonly choirMembersPage = signal(1);
+  protected readonly choirMembersTotalPages = signal(1);
+  protected readonly choirMembersTotalItems = signal(0);
 
   protected readonly editForm = this.fb.nonNullable.group({
     name: [
@@ -270,6 +285,62 @@ export class ChoirsComponent implements OnInit {
           this.assignError.set(extractUserErrorMessage(err));
         },
       });
+  }
+
+  protected getCurrentPresident(choir: AdminChoirSummary) {
+    return choir.memberships?.[0] ?? null;
+  }
+
+  protected openMembersModal(choir: AdminChoirSummary): void {
+    this.membersModalChoir.set(choir);
+    this.loadChoirMembers(choir.id, 1);
+  }
+
+  protected closeMembersModal(): void {
+    this.membersModalChoir.set(null);
+    this.choirMembers.set([]);
+    this.choirMembersError.set(null);
+  }
+
+  protected loadChoirMembers(choirId: string, page = 1): void {
+    this.choirMembersError.set(null);
+    this.membershipsService.listChoirMemberships(choirId, 'ACTIVE', page, 15).subscribe({
+      next: (res) => {
+        this.choirMembers.set(res.items);
+        this.choirMembersPage.set(res.meta.page);
+        this.choirMembersTotalPages.set(res.meta.totalPages);
+        this.choirMembersTotalItems.set(res.meta.total);
+      },
+      error: (err: unknown) => this.choirMembersError.set(extractUserErrorMessage(err)),
+    });
+  }
+
+  protected async removeMemberFromChoir(member: AdminMembershipItem): Promise<void> {
+    const choir = this.membersModalChoir();
+    if (!choir) return;
+
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Retirer de la chorale',
+      message: `Voulez-vous retirer ${member.memberNameSnapshot} de la chorale ${choir.name} ?`,
+      confirmLabel: 'Retirer',
+      cancelLabel: 'Annuler',
+      tone: 'danger',
+    });
+
+    if (!confirmed) return;
+
+    this.membershipsService.removeChoirMembership(choir.id, member.id).subscribe({
+      next: () => {
+        this.notificationService.success(
+          `${member.memberNameSnapshot} a été retiré(e) de ${choir.name}.`,
+        );
+        this.loadChoirs();
+        this.loadChoirMembers(choir.id, this.choirMembersPage());
+      },
+      error: () => {
+        // Notifié par ErrorInterceptor
+      },
+    });
   }
 
   private loadActiveUsers(): void {

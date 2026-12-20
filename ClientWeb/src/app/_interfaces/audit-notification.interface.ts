@@ -3,6 +3,11 @@ export interface AuditLogItem {
   requestId: string | null;
   actorUserId: string | null;
   choirId: string | null;
+  choir?: {
+    id: string;
+    code: string;
+    name: string;
+  } | null;
   action: string;
   targetType: string;
   targetId: string | null;
