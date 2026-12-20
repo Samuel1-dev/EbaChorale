@@ -15,7 +15,6 @@ describe('MembershipsService', () => {
     prisma = {
       choir: { findUnique: jest.fn() },
       user: { findUnique: jest.fn() },
-      choirProfile: { findFirst: jest.fn() },
       choirMembership: {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
@@ -113,7 +112,6 @@ describe('MembershipsService', () => {
         id: 'mem-1',
         choirId: 'choir-1',
         role: ChoirRole.MEMBER,
-        profile: null,
         permissionOverrides: [
           { permission: 'SONG_WRITE', isGranted: true },
           { permission: 'FILE_UPLOAD', isGranted: false },

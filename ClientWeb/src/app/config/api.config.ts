@@ -32,8 +32,6 @@ export const API_PATHS = {
     users: '/admin/users',
     userById: (userId: string) => `/admin/users/${userId}`,
     userStatus: (userId: string) => `/admin/users/${userId}/status`,
-    profiles: '/admin/profiles',
-    profileById: (profileId: string) => `/admin/profiles/${profileId}`,
     membershipRequests: '/admin/memberships/requests',
     chorales: '/admin/chorales',
     choraleById: (choirId: string) => `/admin/chorales/${choirId}`,
@@ -84,9 +82,6 @@ export const API_ENDPOINTS = {
       `${environment.apiUrl}${API_PATHS.admin.userById(userId)}`,
     userStatus: (userId: string) =>
       `${environment.apiUrl}${API_PATHS.admin.userStatus(userId)}`,
-    profiles: `${environment.apiUrl}${API_PATHS.admin.profiles}`,
-    profileById: (profileId: string) =>
-      `${environment.apiUrl}${API_PATHS.admin.profileById(profileId)}`,
     membershipRequests: `${environment.apiUrl}${API_PATHS.admin.membershipRequests}`,
     chorales: `${environment.apiUrl}${API_PATHS.admin.chorales}`,
     choraleById: (choirId: string) =>

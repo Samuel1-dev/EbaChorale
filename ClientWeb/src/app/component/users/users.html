@@ -109,9 +109,6 @@
                       <div class="role-line">
                         <span class="cell-primary">
                           {{ m.role | choirRoleLabel }}
-                          @if (m.profile) {
-                            <span class="profile-inline">({{ m.profile.name }})</span>
-                          }
                         </span>
                         @if (m.status !== 'ACTIVE') {
                           <span class="cell-secondary">

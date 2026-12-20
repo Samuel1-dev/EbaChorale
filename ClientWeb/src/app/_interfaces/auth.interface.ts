@@ -1,7 +1,6 @@
 export type Gender = 'MALE' | 'FEMALE';
 export type UserStatus = 'PENDING_VERIFICATION' | 'ACTIVE' | 'DISABLED';
 export type DeviceType = 'ANDROID' | 'IOS' | 'WEB' | 'UNKNOWN';
-export type ChoirCode = 'FILS_D_ASAPH' | 'ADONAI' | 'MODERNE';
 export type ChoirRole =
   | 'PRESIDENT'
   | 'TREASURER'

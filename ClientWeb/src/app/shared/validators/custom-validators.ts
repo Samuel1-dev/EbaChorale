@@ -2,7 +2,6 @@ import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_REGEX = /^\+?[0-9\s\-()]{6,25}$/;
-const PROFILE_CODE_REGEX = /^[A-Z][A-Z0-9_]{1,59}$/;
 const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/;
 
 export class CustomValidators {
@@ -78,22 +77,6 @@ export class CustomValidators {
         return {
           phoneFormat:
             'Veuillez saisir un numéro de téléphone valide (chiffres, +, espaces).',
-        };
-      }
-      return null;
-    };
-  }
-
-  static profileCodeFormat(): ValidatorFn {
-    return (control: AbstractControl): ValidationErrors | null => {
-      const value = String(control.value ?? '').trim();
-      if (!value) {
-        return null;
-      }
-      if (!PROFILE_CODE_REGEX.test(value)) {
-        return {
-          profileCodeFormat:
-            'Le code doit commencer par une majuscule et contenir uniquement des lettres majuscules, chiffres ou _ (ex. CHEF_PUPITRE).',
         };
       }
       return null;

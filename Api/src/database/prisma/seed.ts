@@ -1,5 +1,4 @@
 import {
-  ChoirCode,
   ChoirRole,
   Gender,
   MembershipStatus,
@@ -24,22 +23,18 @@ const prisma = new PrismaClient();
 
 async function seedChoirsAndPermissions(): Promise<void> {
   const choirs: Array<{
-    code: ChoirCode;
     name: string;
     description: string;
   }> = [
     {
-      code: ChoirCode.FILS_D_ASAPH,
       name: "Fils d'asaph",
       description: "Chorale Fils d'asaph",
     },
     {
-      code: ChoirCode.ADONAI,
       name: 'Adonaï',
       description: 'Chorale Adonaï',
     },
     {
-      code: ChoirCode.MODERNE,
       name: 'Moderne',
       description: 'Chorale Moderne',
     },
@@ -47,10 +42,9 @@ async function seedChoirsAndPermissions(): Promise<void> {
 
   for (const choirData of choirs) {
     const choir = await prisma.choir.upsert({
-      where: { code: choirData.code },
-      update: { name: choirData.name },
+      where: { name: choirData.name },
+      update: { description: choirData.description },
       create: {
-        code: choirData.code,
         name: choirData.name,
         description: choirData.description,
         isActive: true,
@@ -149,13 +143,13 @@ async function seedChoirPresidents(): Promise<void> {
   }
 
   const presidentConfigs: Array<{
-    choirCode: ChoirCode;
+    choirName: string;
     email: string;
     firstName: string;
     lastName: string;
   }> = [
     {
-      choirCode: ChoirCode.FILS_D_ASAPH,
+      choirName: "Fils d'asaph",
       email:
         process.env.SEED_PRESIDENT_FILS_D_ASAPH_EMAIL?.trim().toLowerCase() ||
         'president.filsdasaph@ebachorale.local',
@@ -163,7 +157,7 @@ async function seedChoirPresidents(): Promise<void> {
       lastName: "Fils d'asaph",
     },
     {
-      choirCode: ChoirCode.ADONAI,
+      choirName: 'Adonaï',
       email:
         process.env.SEED_PRESIDENT_ADONAI_EMAIL?.trim().toLowerCase() ||
         'president.adonai@ebachorale.local',
@@ -171,7 +165,7 @@ async function seedChoirPresidents(): Promise<void> {
       lastName: 'Adonaï',
     },
     {
-      choirCode: ChoirCode.MODERNE,
+      choirName: 'Moderne',
       email:
         process.env.SEED_PRESIDENT_MODERNE_EMAIL?.trim().toLowerCase() ||
         'president.moderne@ebachorale.local',
@@ -191,7 +185,7 @@ async function seedChoirPresidents(): Promise<void> {
 
   for (const cfg of presidentConfigs) {
     const choir = await prisma.choir.findUnique({
-      where: { code: cfg.choirCode },
+      where: { name: cfg.choirName },
       select: { id: true },
     });
     if (!choir) continue;

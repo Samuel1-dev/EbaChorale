@@ -11,7 +11,6 @@ import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import {
   AdminChoirSummary,
   AdminMembershipItem,
-  CustomProfileItem,
 } from '../../_interfaces/choir-admin.interface';
 import { ChoirRole, MembershipStatus } from '../../_interfaces/auth.interface';
 import { PERMISSION_LABELS } from '../../config/error-messages.config';
@@ -58,7 +57,6 @@ export class MembershipsComponent implements OnInit {
   protected readonly totalPages = signal(1);
   protected readonly totalItems = signal(0);
 
-  protected readonly modalProfiles = signal<CustomProfileItem[]>([]);
   protected readonly availablePermissions = signal<string[]>(Object.keys(PERMISSION_LABELS));
   protected readonly permissionLabels = PERMISSION_LABELS;
 
@@ -82,7 +80,6 @@ export class MembershipsComponent implements OnInit {
 
   protected readonly approveForm = this.fb.nonNullable.group({
     role: ['MEMBER' as ChoirRole, [CustomValidators.requiredField('Le rôle')]],
-    profileId: [''],
   });
 
   protected readonly rejectForm = this.fb.nonNullable.group({
@@ -91,7 +88,6 @@ export class MembershipsComponent implements OnInit {
 
   protected readonly editMemberForm = this.fb.nonNullable.group({
     role: ['MEMBER' as ChoirRole, [CustomValidators.requiredField('Le rôle')]],
-    profileId: [''],
     status: ['ACTIVE' as MembershipStatus, [CustomValidators.requiredField('Le statut')]],
     voicePart: ['', [CustomValidators.maxChars(60, 'Le pupitre')]],
   });
@@ -188,9 +184,7 @@ export class MembershipsComponent implements OnInit {
     this.modalError.set(null);
     this.approveForm.reset({
       role: item.role,
-      profileId: item.profileId ?? '',
     });
-    this.loadChoirProfiles(item.choirId);
   }
 
   protected openRejectModal(item: AdminMembershipItem): void {
@@ -206,11 +200,9 @@ export class MembershipsComponent implements OnInit {
     this.modalError.set(null);
     this.editMemberForm.reset({
       role: item.role,
-      profileId: item.profileId ?? '',
       status: item.status,
       voicePart: item.voicePart ?? '',
     });
-    this.loadChoirProfiles(item.choirId);
   }
 
   protected openPermissionsModal(item: AdminMembershipItem): void {
@@ -270,11 +262,11 @@ export class MembershipsComponent implements OnInit {
       return;
     }
 
-    const { role, profileId } = this.approveForm.getRawValue();
+    const { role } = this.approveForm.getRawValue();
     this.modalSaving.set(true);
 
     this.membershipsService
-      .approveMembership(target.choirId, target.id, role, profileId || undefined)
+      .approveMembership(target.choirId, target.id, role)
       .subscribe({
         next: () => {
           this.modalSaving.set(false);
@@ -340,7 +332,6 @@ export class MembershipsComponent implements OnInit {
     this.membershipsService
       .updateChoirMembership(target.choirId, target.id, {
         role: raw.role,
-        profileId: raw.profileId || null,
         status: raw.status,
         voicePart: raw.voicePart.trim() || undefined,
       })
@@ -444,13 +435,6 @@ export class MembershipsComponent implements OnInit {
       error: () => {
         // Notifié par ErrorInterceptor
       },
-    });
-  }
-
-  private loadChoirProfiles(choirId: string): void {
-    this.rolesProfilesService.listProfiles(choirId).subscribe({
-      next: (profiles) => this.modalProfiles.set(profiles.filter((p) => p.isActive)),
-      error: () => this.modalProfiles.set([]),
     });
   }
 }

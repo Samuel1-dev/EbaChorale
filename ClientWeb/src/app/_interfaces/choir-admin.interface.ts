@@ -1,8 +1,7 @@
-import { ChoirCode, ChoirRole, MembershipStatus } from './auth.interface';
+import { ChoirRole, MembershipStatus } from './auth.interface';
 
 export interface AdminChoirSummary {
   id: string;
-  code: ChoirCode;
   name: string;
   description: string | null;
   photoFileId: string | null;
@@ -52,47 +51,9 @@ export interface StandardRoleEntry {
   permissions: string[];
 }
 
-export interface CustomProfileItem {
-  id: string;
-  choirId: string | null;
-  choir?: {
-    id: string;
-    code: ChoirCode;
-    name: string;
-  } | null;
-  isGlobal: boolean;
-  code: string;
-  name: string;
-  description: string | null;
-  baseRole: ChoirRole;
-  isActive: boolean;
-  membersCount?: number;
-  permissions: string[];
-  createdAt?: string;
-  updatedAt?: string;
-}
-
 export interface ChoirRolesResponse {
   standardRoles: StandardRoleEntry[];
-  customProfiles: CustomProfileItem[];
   availablePermissions: string[];
-}
-
-export interface CreateChoirProfileRequest {
-  choirId?: string | null;
-  code?: string;
-  name: string;
-  description?: string;
-  baseRole: ChoirRole;
-  permissions: string[];
-}
-
-export interface UpdateChoirProfileRequest {
-  name?: string;
-  description?: string;
-  baseRole?: ChoirRole;
-  isActive?: boolean;
-  permissions?: string[];
 }
 
 export interface AdminMembershipItem {
@@ -101,7 +62,6 @@ export interface AdminMembershipItem {
   choirId: string;
   memberNameSnapshot: string;
   role: ChoirRole;
-  profileId: string | null;
   status: MembershipStatus;
   voicePart: string | null;
   bio: string | null;
@@ -111,7 +71,6 @@ export interface AdminMembershipItem {
   rejectionReason: string | null;
   choir?: {
     id: string;
-    code: ChoirCode;
     name: string;
   };
   user: {
@@ -123,12 +82,6 @@ export interface AdminMembershipItem {
     gender: string;
     profilePhotoFileId?: string | null;
     status: string;
-  } | null;
-  profile: {
-    id: string;
-    code: string;
-    name: string;
-    baseRole?: ChoirRole;
   } | null;
   permissionOverrides?: Array<{
     permission: string;
@@ -147,7 +100,6 @@ export interface AdminListMembershipRequestsParams {
 export interface AdminUpsertMembershipRequest {
   userId: string;
   role?: ChoirRole;
-  profileId?: string | null;
   status?: MembershipStatus;
   voicePart?: string;
   bio?: string;
@@ -155,7 +107,6 @@ export interface AdminUpsertMembershipRequest {
 
 export interface AdminUpdateMembershipRequest {
   role?: ChoirRole;
-  profileId?: string | null;
   status?: MembershipStatus;
   voicePart?: string;
   bio?: string;

@@ -97,14 +97,12 @@ export class MembershipsService {
     choirId: string,
     membershipId: string,
     role?: ChoirRole,
-    profileId?: string,
   ): Observable<AdminMembershipItem> {
     return this.http
       .patch<ApiSuccessResponse<AdminMembershipItem>>(
         `${this.apiUrl}${API_PATHS.admin.approveMembership(choirId, membershipId)}`,
         {
           ...(role ? { role } : {}),
-          ...(profileId ? { profileId } : {}),
         },
       )
       .pipe(map((res) => res.data));

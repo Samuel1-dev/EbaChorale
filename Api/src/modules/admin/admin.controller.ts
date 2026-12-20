@@ -23,11 +23,7 @@ import { RequestWithId } from '../../common/middleware/request-id.middleware';
 import { SafeUuidPipe } from '../../common/pipes/safe-uuid.pipe';
 import { UpdateMemberPermissionsDto } from '../memberships/dto/memberships.dto';
 import { MembershipsService } from '../memberships/memberships.service';
-import {
-  CreateChoirProfileDto,
-  UpdateChoirProfileDto,
-  UpdateRolePermissionsDto,
-} from '../roles/dto/roles.dto';
+import { UpdateRolePermissionsDto } from '../roles/dto/roles.dto';
 import { RolesService } from '../roles/roles.service';
 import { AdminService } from './admin.service';
 import {
@@ -35,7 +31,6 @@ import {
   AdminAuditLogsQueryDto,
   AdminListChoirMembershipsQueryDto,
   AdminListMembershipRequestsQueryDto,
-  AdminListProfilesQueryDto,
   AdminListUsersQueryDto,
   AdminUpdateChoirDto,
   AdminUpdateMembershipDto,
@@ -97,63 +92,6 @@ export class AdminController {
     @Req() req: RequestWithId,
   ) {
     return this.adminService.permanentlyDeleteUser(targetUserId, admin.userId, {
-      requestId: req.requestId,
-      ipAddress: req.ip,
-    });
-  }
-
-  @Get('profiles')
-  @ResponseMessage('Profils et permissions récupérés avec succès.')
-  @ApiOperation({
-    summary: 'Lister tous les profils personnalisés (globaux et par chorale)',
-  })
-  async listProfiles(@Query() query: AdminListProfilesQueryDto) {
-    return this.rolesService.listProfiles(query.choirId);
-  }
-
-  @Post('profiles')
-  @ResponseMessage('Profil créé avec succès.')
-  @ApiOperation({
-    summary: 'Créer un profil global ou dédié à une chorale avec ses permissions',
-  })
-  async createProfile(
-    @CurrentUser() admin: AuthenticatedUser,
-    @Body() dto: CreateChoirProfileDto,
-    @Req() req: RequestWithId,
-  ) {
-    return this.rolesService.createProfile(admin.userId, dto, {
-      requestId: req.requestId,
-      ipAddress: req.ip,
-    });
-  }
-
-  @Patch('profiles/:profileId')
-  @ResponseMessage('Profil et permissions mis à jour avec succès.')
-  @ApiOperation({
-    summary:
-      'Modifier un profil, son rôle de base et ses permissions (Admin général)',
-  })
-  async updateProfile(
-    @Param('profileId', SafeUuidPipe) profileId: string,
-    @CurrentUser() admin: AuthenticatedUser,
-    @Body() dto: UpdateChoirProfileDto,
-    @Req() req: RequestWithId,
-  ) {
-    return this.rolesService.updateProfile(profileId, admin.userId, dto, {
-      requestId: req.requestId,
-      ipAddress: req.ip,
-    });
-  }
-
-  @Delete('profiles/:profileId')
-  @ResponseMessage('Profil supprimé avec succès.')
-  @ApiOperation({ summary: 'Supprimer un profil personnalisé' })
-  async deleteProfile(
-    @Param('profileId', SafeUuidPipe) profileId: string,
-    @CurrentUser() admin: AuthenticatedUser,
-    @Req() req: RequestWithId,
-  ) {
-    return this.rolesService.deleteProfile(profileId, admin.userId, {
       requestId: req.requestId,
       ipAddress: req.ip,
     });

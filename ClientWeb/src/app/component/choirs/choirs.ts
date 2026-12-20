@@ -4,14 +4,12 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ChoirsService } from '../../services/choirs.service';
 import { UsersService } from '../../services/users.service';
-import { RolesProfilesService } from '../../services/roles-profiles.service';
 import { MembershipsService } from '../../services/memberships.service';
 import { NotificationService } from '../../services/notification.service';
 import { ConfirmDialogService } from '../../services/confirm-dialog.service';
 import {
   AdminChoirSummary,
   AdminMembershipItem,
-  CustomProfileItem,
 } from '../../_interfaces/choir-admin.interface';
 import { ChoirRoleLabelPipe, MembershipStatusLabelPipe } from '../../shared/pipes/french-labels.pipe';
 import { PaginationComponent } from '../../shared/components/pagination/pagination';
@@ -45,7 +43,6 @@ import { FormErrorComponent } from '../../shared/components/form-error/form-erro
 export class ChoirsComponent implements OnInit {
   private readonly choirsService = inject(ChoirsService);
   private readonly usersService = inject(UsersService);
-  private readonly rolesProfilesService = inject(RolesProfilesService);
   private readonly membershipsService = inject(MembershipsService);
   private readonly notificationService = inject(NotificationService);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -54,7 +51,6 @@ export class ChoirsComponent implements OnInit {
   protected readonly choirs = signal<AdminChoirSummary[]>([]);
   protected readonly loadError = signal<string | null>(null);
   protected readonly activeUsers = signal<AdminUserListItem[]>([]);
-  protected readonly choirProfiles = signal<CustomProfileItem[]>([]);
 
   protected readonly editingChoir = signal<AdminChoirSummary | null>(null);
   protected readonly editSubmitted = signal(false);
@@ -98,7 +94,6 @@ export class ChoirsComponent implements OnInit {
   protected readonly assignForm = this.fb.nonNullable.group({
     userId: ['', [CustomValidators.requiredField("L'utilisateur")]],
     role: ['MEMBER' as ChoirRole, [CustomValidators.requiredField('Le rôle')]],
-    profileId: [''],
     status: ['ACTIVE' as MembershipStatus, [CustomValidators.requiredField('Le statut')]],
     voicePart: ['', [CustomValidators.maxChars(60, 'Le pupitre')]],
   });
@@ -227,14 +222,8 @@ export class ChoirsComponent implements OnInit {
     this.assignForm.reset({
       userId: '',
       role: 'MEMBER',
-      profileId: '',
       status: 'ACTIVE',
       voicePart: '',
-    });
-
-    this.rolesProfilesService.listProfiles(choir.id).subscribe({
-      next: (profiles) => this.choirProfiles.set(profiles.filter((p) => p.isActive)),
-      error: () => this.choirProfiles.set([]),
     });
   }
 
@@ -267,7 +256,6 @@ export class ChoirsComponent implements OnInit {
       .upsertChoirMembership(target.id, {
         userId: raw.userId,
         role: raw.role,
-        profileId: raw.profileId || null,
         status: raw.status,
         voicePart: raw.voicePart.trim() || undefined,
       })

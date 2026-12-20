@@ -1,4 +1,4 @@
-import { ChoirCode, ChoirRole, Gender, MembershipStatus, UserStatus } from './auth.interface';
+import { ChoirRole, Gender, MembershipStatus, UserStatus } from './auth.interface';
 
 export interface AdminUserMembershipSummary {
   id: string;
@@ -6,13 +6,8 @@ export interface AdminUserMembershipSummary {
   status: MembershipStatus;
   choir: {
     id: string;
-    code: ChoirCode;
     name: string;
   };
-  profile: {
-    id: string;
-    name: string;
-  } | null;
 }
 
 export interface AdminUserListItem {

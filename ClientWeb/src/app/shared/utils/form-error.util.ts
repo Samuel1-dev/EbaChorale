@@ -23,7 +23,6 @@ export function getControlErrorMessage(
     'requiredField',
     'emailFormat',
     'phoneFormat',
-    'profileCodeFormat',
     'strongPassword',
     'minChars',
     'maxChars',

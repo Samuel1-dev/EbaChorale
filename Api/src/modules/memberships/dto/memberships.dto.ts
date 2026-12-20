@@ -40,13 +40,6 @@ export class ApproveMembershipDto {
   @IsOptional()
   @IsEnum(ChoirRole)
   role?: ChoirRole;
-
-  @ApiPropertyOptional({
-    description: 'UUID optionnel d’un profil personnalisé de chorale',
-  })
-  @IsOptional()
-  @IsUUID()
-  profileId?: string;
 }
 
 export class RejectMembershipDto {
@@ -64,18 +57,9 @@ export class UpdateMembershipStatusDto {
 }
 
 export class AssignMembershipRoleDto {
-  @ApiPropertyOptional({ enum: ChoirRole })
-  @IsOptional()
+  @ApiProperty({ enum: ChoirRole })
   @IsEnum(ChoirRole)
-  role?: ChoirRole;
-
-  @ApiPropertyOptional({
-    nullable: true,
-    description: 'UUID optionnel d’un profil personnalisé (null pour détacher)',
-  })
-  @IsOptional()
-  @IsUUID()
-  profileId?: string | null;
+  role!: ChoirRole;
 }
 
 export class UpdateMemberPermissionsDto {

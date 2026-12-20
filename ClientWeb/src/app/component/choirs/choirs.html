@@ -24,7 +24,6 @@
       <article class="card choir-card">
         <div class="choir-card__head">
           <div>
-            <span class="choir-code">{{ choir.code }}</span>
             <h2 class="choir-title">{{ choir.name }}</h2>
           </div>
           <app-status-badge
@@ -242,16 +241,6 @@
               <option value="MEMBER">Membre</option>
             </select>
             <app-form-error [control]="assignForm.controls.role" [submitted]="assignSubmitted()" />
-          </div>
-
-          <div class="form-field">
-            <label class="form-label" for="a-profile">Profil personnalisé (optionnel)</label>
-            <select id="a-profile" class="form-control" formControlName="profileId">
-              <option value="">Aucun profil personnalisé</option>
-              @for (profile of choirProfiles(); track profile.id) {
-                <option [value]="profile.id">{{ profile.name }}</option>
-              }
-            </select>
           </div>
 
           <div class="form-field">

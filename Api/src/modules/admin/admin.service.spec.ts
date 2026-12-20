@@ -17,7 +17,6 @@ describe('AdminService', () => {
         delete: jest.fn(),
       },
       choir: { findUnique: jest.fn() },
-      choirProfile: { findFirst: jest.fn() },
       storedFile: { findUnique: jest.fn() },
       session: { updateMany: jest.fn() },
       refreshTokenRecord: { updateMany: jest.fn() },
@@ -92,16 +91,12 @@ describe('AdminService', () => {
     expect(prisma.refreshTokenRecord.updateMany).toHaveBeenCalled();
   });
 
-  it("permet à l'Admin principal de compléter un profil utilisateur et d'assigner rôle + profil dans une chorale", async () => {
+  it("permet à l'Admin principal de compléter un profil utilisateur et d'assigner un rôle dans une chorale", async () => {
     prisma.choir.findUnique.mockResolvedValue({ id: 'choir-1' });
     prisma.user.findUnique.mockResolvedValue({
       id: 'user-2',
       firstName: 'Marie',
       lastName: 'Koffi',
-    });
-    prisma.choirProfile.findFirst.mockResolvedValue({
-      id: 'prof-1',
-      baseRole: 'CONDUCTOR',
     });
     prisma.choirMembership.upsert.mockImplementation(({ create }: any) => ({
       id: 'mem-2',
@@ -113,14 +108,13 @@ describe('AdminService', () => {
       'admin-1',
       {
         userId: 'user-2',
-        profileId: 'prof-1',
+        role: 'CONDUCTOR',
         voicePart: 'Alto',
       },
       {},
     );
 
     expect(membership.role).toBe('CONDUCTOR');
-    expect(membership.profileId).toBe('prof-1');
     expect(membership.voicePart).toBe('Alto');
   });
 
@@ -187,7 +181,6 @@ describe('AdminService', () => {
         data: expect.objectContaining({
           status: MembershipStatus.LEFT,
           role: 'MEMBER',
-          profileId: null,
         }),
       }),
     );

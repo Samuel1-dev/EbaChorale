@@ -37,10 +37,8 @@ describe('UsersComponent — liste des comptes et recherche en temps réel', () 
                   status: 'ACTIVE',
                   choir: {
                     id: 'choir-uuid-1',
-                    code: 'FILS_D_ASAPH',
                     name: "Fils d'asaph",
                   },
-                  profile: null,
                 },
               ],
             },

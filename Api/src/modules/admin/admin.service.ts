@@ -40,7 +40,7 @@ export class AdminService {
           include: {
             _count: {
               select: {
-                memberships: true,
+                memberships: { where: { status: MembershipStatus.ACTIVE } },
                 songs: true,
                 events: true,
                 rehearsals: true,
@@ -123,8 +123,7 @@ export class AdminService {
               id: true,
               role: true,
               status: true,
-              choir: { select: { id: true, code: true, name: true } },
-              profile: { select: { id: true, name: true } },
+              choir: { select: { id: true, name: true } },
             },
           },
         },
@@ -380,7 +379,11 @@ export class AdminService {
       orderBy: { name: 'asc' },
       include: {
         _count: {
-          select: { memberships: true, songs: true, events: true },
+          select: {
+            memberships: { where: { status: MembershipStatus.ACTIVE } },
+            songs: true,
+            events: true,
+          },
         },
         memberships: {
           where: {
@@ -588,7 +591,7 @@ export class AdminService {
         orderBy: { requestedAt: 'desc' },
         include: {
           choir: {
-            select: { id: true, code: true, name: true },
+            select: { id: true, name: true },
           },
           user: {
             select: {
@@ -601,9 +604,6 @@ export class AdminService {
               profilePhotoFileId: true,
               status: true,
             },
-          },
-          profile: {
-            select: { id: true, code: true, name: true },
           },
         },
       }),
@@ -655,9 +655,6 @@ export class AdminService {
               status: true,
             },
           },
-          profile: {
-            select: { id: true, code: true, name: true, baseRole: true },
-          },
           permissionOverrides: {
             select: { permission: true, isGranted: true },
           },
@@ -691,28 +688,7 @@ export class AdminService {
       );
     }
 
-    let resolvedRole = dto.role ?? ChoirRole.MEMBER;
-    let resolvedProfileId: string | null = dto.profileId ?? null;
-
-    if (dto.profileId) {
-      const profile = await this.prisma.choirProfile.findFirst({
-        where: {
-          id: dto.profileId,
-          isActive: true,
-          OR: [{ choirId: null }, { choirId }],
-        },
-        select: { id: true, baseRole: true },
-      });
-      if (!profile) {
-        throw new AppException(
-          PublicErrorMessages.NOT_FOUND,
-          HttpStatus.NOT_FOUND,
-          ErrorCode.RESOURCE_NOT_FOUND,
-        );
-      }
-      resolvedProfileId = profile.id;
-      resolvedRole = dto.role ?? profile.baseRole;
-    }
+    const resolvedRole = dto.role ?? ChoirRole.MEMBER;
 
     const now = new Date();
     const nextStatus = dto.status ?? MembershipStatus.ACTIVE;
@@ -744,7 +720,6 @@ export class AdminService {
       where: { userId_choirId: { userId: user.id, choirId: choir.id } },
       update: {
         role: resolvedRole,
-        profileId: resolvedProfileId,
         status: nextStatus,
         ...(dto.voicePart !== undefined
           ? { voicePart: dto.voicePart.trim() }
@@ -759,18 +734,12 @@ export class AdminService {
         choirId: choir.id,
         memberNameSnapshot: `${user.firstName} ${user.lastName}`.trim(),
         role: resolvedRole,
-        profileId: resolvedProfileId,
         status: nextStatus,
         voicePart: dto.voicePart?.trim() ?? null,
         bio: dto.bio?.trim() ?? null,
         joinedAt: nextStatus === MembershipStatus.ACTIVE ? now : null,
         reviewedById: adminUserId,
         reviewedAt: now,
-      },
-      include: {
-        profile: {
-          select: { id: true, code: true, name: true, baseRole: true },
-        },
       },
     });
 
@@ -785,7 +754,6 @@ export class AdminService {
       metadata: {
         targetUserId: user.id,
         role: membership.role,
-        profileId: membership.profileId,
         status: membership.status,
       },
     });
@@ -812,30 +780,8 @@ export class AdminService {
       );
     }
 
-    let nextRole = dto.role ?? existing.role;
-    let nextProfileId =
-      dto.profileId === undefined ? existing.profileId : dto.profileId;
+    const nextRole = dto.role ?? existing.role;
     const nextStatus = dto.status ?? existing.status;
-
-    if (dto.profileId) {
-      const profile = await this.prisma.choirProfile.findFirst({
-        where: {
-          id: dto.profileId,
-          isActive: true,
-          OR: [{ choirId: null }, { choirId }],
-        },
-        select: { id: true, baseRole: true },
-      });
-      if (!profile) {
-        throw new AppException(
-          PublicErrorMessages.NOT_FOUND,
-          HttpStatus.NOT_FOUND,
-          ErrorCode.RESOURCE_NOT_FOUND,
-        );
-      }
-      nextProfileId = profile.id;
-      nextRole = dto.role ?? profile.baseRole;
-    }
 
     if (
       nextRole === ChoirRole.PRESIDENT &&
@@ -864,7 +810,6 @@ export class AdminService {
       where: { id: existing.id },
       data: {
         role: nextRole,
-        profileId: nextProfileId,
         ...(dto.status !== undefined ? { status: dto.status } : {}),
         ...(dto.voicePart !== undefined
           ? { voicePart: dto.voicePart.trim() }
@@ -872,11 +817,6 @@ export class AdminService {
         ...(dto.bio !== undefined ? { bio: dto.bio.trim() } : {}),
         reviewedById: adminUserId,
         reviewedAt: new Date(),
-      },
-      include: {
-        profile: {
-          select: { id: true, code: true, name: true, baseRole: true },
-        },
       },
     });
 
@@ -890,7 +830,6 @@ export class AdminService {
       ipAddress: meta.ipAddress,
       metadata: {
         role: updated.role,
-        profileId: updated.profileId,
         status: updated.status,
       },
     });
@@ -936,7 +875,6 @@ export class AdminService {
         data: {
           status: MembershipStatus.LEFT,
           role: ChoirRole.MEMBER,
-          profileId: null,
           reviewedById: adminUserId,
           reviewedAt: now,
         },
@@ -979,7 +917,7 @@ export class AdminService {
         take: limit,
         orderBy: { createdAt: 'desc' },
         include: {
-          choir: { select: { id: true, code: true, name: true } },
+          choir: { select: { id: true, name: true } },
         },
       }),
       this.prisma.auditLog.count({ where }),

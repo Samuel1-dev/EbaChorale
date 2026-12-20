@@ -115,11 +115,6 @@ export class AdminUpsertMembershipDto {
   @IsEnum(ChoirRole)
   role?: ChoirRole;
 
-  @ApiPropertyOptional({ nullable: true })
-  @IsOptional()
-  @IsUUID()
-  profileId?: string | null;
-
   @ApiPropertyOptional({ enum: MembershipStatus, default: MembershipStatus.ACTIVE })
   @IsOptional()
   @IsEnum(MembershipStatus)
@@ -144,11 +139,6 @@ export class AdminUpdateMembershipDto {
   @IsEnum(ChoirRole)
   role?: ChoirRole;
 
-  @ApiPropertyOptional({ nullable: true })
-  @IsOptional()
-  @IsUUID()
-  profileId?: string | null;
-
   @ApiPropertyOptional({ enum: MembershipStatus })
   @IsOptional()
   @IsEnum(MembershipStatus)
@@ -165,13 +155,6 @@ export class AdminUpdateMembershipDto {
   @IsString()
   @MaxLength(500)
   bio?: string;
-}
-
-export class AdminListProfilesQueryDto {
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsUUID()
-  choirId?: string;
 }
 
 export class AdminListMembershipRequestsQueryDto extends PaginationQueryDto {

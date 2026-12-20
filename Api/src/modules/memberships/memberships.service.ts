@@ -40,7 +40,6 @@ export class MembershipsService {
         choir: {
           select: {
             id: true,
-            code: true,
             name: true,
             photoFileId: true,
             isActive: true,
@@ -216,17 +215,7 @@ export class MembershipsService {
       );
     }
 
-    let assignedRole = dto.role ?? ChoirRole.MEMBER;
-    let assignedProfileId: string | null = null;
-
-    if (dto.profileId) {
-      const profile = await this.findUsableProfileOrThrow(
-        choirId,
-        dto.profileId,
-      );
-      assignedProfileId = profile.id;
-      assignedRole = dto.role ?? profile.baseRole;
-    }
+    const assignedRole = dto.role ?? ChoirRole.MEMBER;
 
     if (assignedRole === ChoirRole.PRESIDENT) {
       await this.ensureNoOtherPresident(choirId, membership.id);
@@ -238,7 +227,6 @@ export class MembershipsService {
       data: {
         status: MembershipStatus.ACTIVE,
         role: assignedRole,
-        profileId: assignedProfileId,
         joinedAt: membership.joinedAt ?? now,
         reviewedById: actorUserId,
         reviewedAt: now,
@@ -254,7 +242,7 @@ export class MembershipsService {
       targetType: 'ChoirMembership',
       targetId: membership.id,
       ipAddress: meta.ipAddress,
-      metadata: { role: updated.role, profileId: assignedProfileId },
+      metadata: { role: updated.role },
     });
 
     return updated;
@@ -396,26 +384,7 @@ export class MembershipsService {
       );
     }
 
-    if (dto.role === undefined && dto.profileId === undefined) {
-      throw new AppException(
-        PublicErrorMessages.INVALID_REQUEST_DATA,
-        HttpStatus.BAD_REQUEST,
-        ErrorCode.VALIDATION_ERROR,
-      );
-    }
-
-    let nextRole = dto.role ?? membership.role;
-    let nextProfileId: string | null =
-      dto.profileId === undefined ? null : dto.profileId;
-
-    if (dto.profileId) {
-      const profile = await this.findUsableProfileOrThrow(
-        choirId,
-        dto.profileId,
-      );
-      nextProfileId = profile.id;
-      nextRole = dto.role ?? profile.baseRole;
-    }
+    const nextRole = dto.role;
 
     if (nextRole === ChoirRole.PRESIDENT) {
       await this.ensureNoOtherPresident(choirId, membership.id);
@@ -425,14 +394,8 @@ export class MembershipsService {
       where: { id: membership.id },
       data: {
         role: nextRole,
-        profileId: nextProfileId,
         reviewedById: actorUserId,
         reviewedAt: new Date(),
-      },
-      include: {
-        profile: {
-          select: { id: true, code: true, name: true, baseRole: true },
-        },
       },
     });
 
@@ -447,7 +410,6 @@ export class MembershipsService {
       metadata: {
         previousRole: membership.role,
         newRole: nextRole,
-        profileId: nextProfileId,
       },
     });
 
@@ -458,14 +420,6 @@ export class MembershipsService {
     const membership = await this.prisma.choirMembership.findFirst({
       where: { id: membershipId, choirId },
       include: {
-        profile: {
-          include: {
-            permissions: {
-              where: { isGranted: true },
-              select: { permission: true },
-            },
-          },
-        },
         permissionOverrides: {
           select: { permission: true, isGranted: true },
         },
@@ -480,19 +434,14 @@ export class MembershipsService {
       );
     }
 
-    let basePermissions: string[];
-    if (membership.profile) {
-      basePermissions = membership.profile.permissions.map((p) => p.permission);
-    } else {
-      const dbRolePerms = await this.prisma.choirRolePermission.findMany({
-        where: { choirId, role: membership.role },
-        select: { permission: true, isGranted: true },
-      });
-      basePermissions =
-        dbRolePerms.length > 0
-          ? dbRolePerms.filter((p) => p.isGranted).map((p) => p.permission)
-          : [...(DEFAULT_ROLE_PERMISSIONS[membership.role] ?? [])];
-    }
+    const dbRolePerms = await this.prisma.choirRolePermission.findMany({
+      where: { choirId, role: membership.role },
+      select: { permission: true, isGranted: true },
+    });
+    const basePermissions =
+      dbRolePerms.length > 0
+        ? dbRolePerms.filter((p) => p.isGranted).map((p) => p.permission)
+        : [...(DEFAULT_ROLE_PERMISSIONS[membership.role] ?? [])];
 
     const effectiveSet = new Set(basePermissions);
     for (const override of membership.permissionOverrides) {
@@ -507,14 +456,6 @@ export class MembershipsService {
       membershipId: membership.id,
       choirId: membership.choirId,
       role: membership.role,
-      profile: membership.profile
-        ? {
-            id: membership.profile.id,
-            code: membership.profile.code,
-            name: membership.profile.name,
-            baseRole: membership.profile.baseRole,
-          }
-        : null,
       basePermissions,
       overrides: membership.permissionOverrides,
       effectivePermissions: Array.from(effectiveSet),
@@ -731,7 +672,6 @@ export class MembershipsService {
         data: {
           status: MembershipStatus.LEFT,
           role: ChoirRole.MEMBER,
-          profileId: null,
           reviewedById: actorUserId,
           reviewedAt: now,
         },
@@ -772,30 +712,6 @@ export class MembershipsService {
     }
 
     return membership;
-  }
-
-  private async findUsableProfileOrThrow(choirId: string, profileId: string) {
-    const profile = await this.prisma.choirProfile.findFirst({
-      where: {
-        id: profileId,
-        isActive: true,
-        OR: [{ choirId: null }, { choirId }],
-      },
-      select: {
-        id: true,
-        baseRole: true,
-      },
-    });
-
-    if (!profile) {
-      throw new AppException(
-        PublicErrorMessages.NOT_FOUND,
-        HttpStatus.NOT_FOUND,
-        ErrorCode.RESOURCE_NOT_FOUND,
-      );
-    }
-
-    return profile;
   }
 
   private async ensureNoOtherPresident(

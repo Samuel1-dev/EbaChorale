@@ -1,300 +1,117 @@
-<div class="page-header">
-  <div>
-    <h1 class="page-header__title">Rôles & profils personnalisés</h1>
-    <p class="page-header__subtitle">
-      Configurez les permissions des rôles standards par chorale et gérez les profils personnalisés.
-    </p>
-  </div>
-  <div class="page-header__actions">
-    <button type="button" class="btn btn--primary" (click)="openCreateProfileModal()">
-      + Ajouter un rôle / profil
-    </button>
-  </div>
-</div>
-
-<div class="toolbar-card">
-  <div class="choir-tabs" role="tablist" aria-label="Sélectionner une chorale">
-    @for (choir of choirs(); track choir.id) {
-      <button
-        type="button"
-        class="btn btn--sm"
-        [class.btn--primary]="choir.id === selectedChoirId()"
-        [class.btn--secondary]="choir.id !== selectedChoirId()"
-        (click)="selectChoir(choir.id)"
+<section class="page-stack">
+  <header class="page-header">
+    <div>
+      <h1 class="page-header__title">Rôles & Permissions</h1>
+      <p class="page-header__subtitle">
+        Configurez les permissions des six rôles standards par chorale (Président, Trésorier, Secrétaire, Chef d’orchestre, Conseiller spirituel, Membre).
+      </p>
+    </div>
+    <div class="page-header__actions">
+      <label class="sr-only" for="rp-choir">Chorale</label>
+      <select
+        id="rp-choir"
+        class="form-control choir-select"
+        [value]="pendingChoirId()"
+        (change)="onSelectChoir($any($event.target).value)"
       >
-        {{ choir.name }}
+        @for (choir of choirs(); track choir.id) {
+          <option [value]="choir.id">{{ choir.name }}</option>
+        }
+      </select>
+      <button type="button" class="btn btn--primary" (click)="applyChoirFilter()">
+        Filtrer
       </button>
-    }
-  </div>
-</div>
-
-@if (loadError()) {
-  <app-error-state [message]="loadError()!" (retry)="loadChoirConfiguration(selectedChoirId())" />
-} @else {
-  <section class="table-card section-gap">
-    <div class="table-card__header">
-      <h2 class="table-card__title">Rôles standards de la chorale</h2>
     </div>
+  </header>
 
-    @if (standardRoles().length === 0) {
-      <app-empty-state
-        title="Aucun rôle chargé"
-        description="Sélectionnez une chorale pour afficher la matrice des permissions."
-      />
-    } @else {
-      <div class="table-responsive">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Rôle</th>
-              <th>Permissions actives</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (entry of standardRoles(); track entry.role) {
-              <tr>
-                <td>
-                  <span class="cell-primary">{{ entry.role | choirRoleLabel }}</span>
-                </td>
-                <td>{{ entry.permissions.length }} permission(s)</td>
-                <td>
-                  <div class="table-actions">
-                    <button
-                      type="button"
-                      class="btn btn--secondary btn--sm"
-                      (click)="openEditRole(entry)"
-                    >
-                      Configurer les permissions
-                    </button>
-                    @if (entry.role !== 'PRESIDENT') {
-                      <button
-                        type="button"
-                        class="btn btn--secondary btn--sm"
-                        (click)="openCreateProfileModal(entry)"
-                      >
-                        Créer une variante
-                      </button>
-                    }
-                  </div>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+  @if (loadError()) {
+    <app-error-state [message]="loadError()!" (retry)="loadData()" />
+  } @else {
+    <section class="card section-card">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Rôles standards de la chorale</h2>
+          <p class="section-subtitle">
+            Chaque chorale dispose de ses propres permissions par rôle. Les permissions protégées du Président restent verrouillées côté serveur.
+          </p>
+        </div>
       </div>
-    }
-  </section>
 
-  <section class="table-card">
-    <div class="table-card__header">
-      <h2 class="table-card__title">Rôles & profils personnalisés (globaux et par chorale)</h2>
-    </div>
+      @if (standardRoles().length === 0) {
+        <app-empty-state
+          title="Aucun rôle disponible"
+          description="Sélectionnez une chorale pour afficher ses rôles et permissions."
+        />
+      } @else {
+        <div class="roles-grid">
+          @for (entry of standardRoles(); track entry.role) {
+            <article class="role-box">
+              <div class="role-box__head">
+                <div>
+                  <h3 class="role-box__title">{{ entry.role | choirRoleLabel }}</h3>
+                  <span class="cell-secondary"
+                    >{{ entry.permissions.length }} permission{{
+                      entry.permissions.length > 1 ? 's' : ''
+                    }}</span
+                  >
+                </div>
+                <button
+                  type="button"
+                  class="btn btn--secondary btn--sm"
+                  (click)="openEditRoleModal(entry)"
+                >
+                  Configurer
+                </button>
+              </div>
+              <div class="perm-tags">
+                @for (perm of entry.permissions.slice(0, 5); track perm) {
+                  <span class="perm-tag">{{ getPermissionLabel(perm) }}</span>
+                }
+                @if (entry.permissions.length > 5) {
+                  <span class="perm-tag perm-tag--more">+{{ entry.permissions.length - 5 }}</span>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</section>
 
-    @if (customProfiles().length === 0) {
-      <app-empty-state
-        title="Aucun profil personnalisé"
-        description="Créez des rôles ou profils sur mesure pour compléter les rôles standards."
-        actionLabel="Ajouter un rôle / profil"
-        (action)="openCreateProfileModal()"
-      />
-    } @else {
-      <div class="table-responsive">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Nom du rôle / profil</th>
-              <th>Portée</th>
-              <th>Rôle standard associé</th>
-              <th>Permissions</th>
-              <th>Membres</th>
-              <th>Statut</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (profile of customProfiles(); track profile.id) {
-              <tr>
-                <td>
-                  <span class="cell-primary">{{ profile.name }}</span>
-                  @if (profile.description) {
-                    <span class="cell-secondary">{{ profile.description }}</span>
-                  }
-                </td>
-                <td>{{ profile.isGlobal ? 'Global (3 chorales)' : (profile.choir?.name || 'Chorale') }}</td>
-                <td>{{ profile.baseRole | choirRoleLabel }}</td>
-                <td>{{ profile.permissions.length }} permission(s)</td>
-                <td>{{ profile.membersCount ?? 0 }}</td>
-                <td>
-                  <app-status-badge
-                    [label]="profile.isActive ? 'Actif' : 'Inactif'"
-                    [variant]="profile.isActive ? 'success' : 'neutral'"
-                  />
-                </td>
-                <td>
-                  <div class="table-actions">
-                    <button
-                      type="button"
-                      class="btn btn--secondary btn--sm"
-                      (click)="openEditProfileModal(profile)"
-                    >
-                      Modifier
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn--danger-outline btn--sm"
-                      (click)="deleteProfile(profile)"
-                    >
-                      Supprimer
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
-  </section>
-}
-
-@if (editingRoleEntry(); as entry) {
-  <div class="modal-backdrop" (click)="closeEditRole()">
-    <div class="modal-card modal-card--lg" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+@if (editingRole(); as target) {
+  <div class="modal-backdrop" (click)="closeModals()">
+    <div class="modal-card modal-card--wide" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
       <div class="modal-header">
-        <h2 class="modal-title">Permissions du rôle : {{ entry.role | choirRoleLabel }}</h2>
-        <button type="button" class="btn btn--secondary btn--sm" (click)="closeEditRole()">Fermer</button>
+        <h2 class="modal-title">Permissions — {{ target.role | choirRoleLabel }}</h2>
+        <button type="button" class="btn btn--secondary btn--sm" (click)="closeModals()">Fermer</button>
       </div>
       @if (roleError()) {
         <div class="form-alert-error" role="alert">{{ roleError() }}</div>
       }
-      <div class="perm-grid perm-scroll">
+      <div class="perm-checklist">
         @for (perm of availablePermissions(); track perm) {
-          <label class="perm-item">
+          <label class="perm-check-item">
             <input
               type="checkbox"
-              [checked]="selectedRolePerms().has(perm)"
+              [checked]="rolePermissionsDraft().has(perm)"
               (change)="toggleRolePermission(perm)"
             />
-            <span>{{ permissionLabels[perm] || perm }}</span>
+            <span>{{ getPermissionLabel(perm) }}</span>
           </label>
         }
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn--secondary" (click)="closeEditRole()">Annuler</button>
+        <button type="button" class="btn btn--secondary" (click)="closeModals()">Annuler</button>
         <button
           type="button"
           class="btn btn--primary"
           [disabled]="roleSaving()"
-          (click)="saveRolePermissions()"
+          (click)="submitRolePermissions()"
         >
           {{ roleSaving() ? 'Enregistrement...' : 'Enregistrer les permissions' }}
         </button>
       </div>
-    </div>
-  </div>
-}
-
-@if (profileModalOpen()) {
-  <div class="modal-backdrop" (click)="closeProfileModal()">
-    <div class="modal-card modal-card--lg" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-      <div class="modal-header">
-        <h2 class="modal-title">
-          {{ editingProfile() ? 'Modifier le rôle / profil' : 'Ajouter un rôle ou profil' }}
-        </h2>
-        <button type="button" class="btn btn--secondary btn--sm" (click)="closeProfileModal()">Fermer</button>
-      </div>
-
-      @if (profileError()) {
-        <div class="form-alert-error" role="alert">{{ profileError() }}</div>
-      }
-
-      <form novalidate [formGroup]="profileForm" (ngSubmit)="submitProfile()">
-        <div class="form-grid">
-          <div class="form-field">
-            <label class="form-label" for="pr-scope">Portée</label>
-            <select id="pr-scope" class="form-control" formControlName="choirId">
-              <option value="">Global (toutes les chorales)</option>
-              @for (choir of choirs(); track choir.id) {
-                <option [value]="choir.id">{{ choir.name }}</option>
-              }
-            </select>
-          </div>
-
-          <div class="form-field">
-            <label class="form-label" for="pr-baseRole">Rôle standard associé</label>
-            <select id="pr-baseRole" class="form-control" formControlName="baseRole">
-              <option value="MEMBER">Membre</option>
-              <option value="CONDUCTOR">Chef d’orchestre</option>
-              <option value="SECRETARY">Secrétaire</option>
-              <option value="TREASURER">Trésorier</option>
-              <option value="SPIRITUAL_ADVISOR">Conseiller spirituel</option>
-            </select>
-          </div>
-
-          <div class="form-field form-field--full">
-            <label class="form-label" for="pr-name">
-              Nom du rôle / profil <span class="form-required">*</span>
-            </label>
-            <input
-              id="pr-name"
-              type="text"
-              class="form-control"
-              [class.is-invalid]="isProfileInvalid('name')"
-              formControlName="name"
-              placeholder="Ex. Responsable son, Trésorier adjoint, Chef de pupitre..."
-            />
-            <app-form-error [control]="profileForm.controls.name" [submitted]="profileSubmitted()" />
-          </div>
-
-          <div class="form-field form-field--full">
-            <label class="form-label" for="pr-desc">Description</label>
-            <input
-              id="pr-desc"
-              type="text"
-              class="form-control"
-              [class.is-invalid]="isProfileInvalid('description')"
-              formControlName="description"
-            />
-            <app-form-error
-              [control]="profileForm.controls.description"
-              [submitted]="profileSubmitted()"
-            />
-          </div>
-
-          @if (editingProfile()) {
-            <div class="form-field form-field--full">
-              <label class="perm-item">
-                <input type="checkbox" formControlName="isActive" />
-                <span>Profil actif</span>
-              </label>
-            </div>
-          }
-        </div>
-
-        <div class="form-field">
-          <span class="form-label">Permissions attribuées</span>
-          <div class="perm-grid perm-scroll">
-            @for (perm of availablePermissions(); track perm) {
-              <label class="perm-item">
-                <input
-                  type="checkbox"
-                  [checked]="selectedProfilePerms().has(perm)"
-                  (change)="toggleProfilePermission(perm)"
-                />
-                <span>{{ permissionLabels[perm] || perm }}</span>
-              </label>
-            }
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn--secondary" (click)="closeProfileModal()">Annuler</button>
-          <button type="submit" class="btn btn--primary" [disabled]="profileSaving()">
-            {{ profileSaving() ? 'Enregistrement...' : 'Enregistrer le profil' }}
-          </button>
-        </div>
-      </form>
     </div>
   </div>
 }

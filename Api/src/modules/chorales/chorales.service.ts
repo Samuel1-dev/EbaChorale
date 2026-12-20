@@ -19,7 +19,6 @@ export class ChoralesService {
       orderBy: { name: 'asc' },
       select: {
         id: true,
-        code: true,
         name: true,
         description: true,
         photoFileId: true,
@@ -39,7 +38,6 @@ export class ChoralesService {
 
     return choirs.map((choir) => ({
       id: choir.id,
-      code: choir.code,
       name: choir.name,
       description: choir.description,
       photoFileId: choir.photoFileId,
@@ -53,7 +51,6 @@ export class ChoralesService {
       where: { id: choirId },
       select: {
         id: true,
-        code: true,
         name: true,
         description: true,
         photoFileId: true,
@@ -93,7 +90,6 @@ export class ChoralesService {
       },
       select: {
         id: true,
-        code: true,
         name: true,
         description: true,
         photoFileId: true,
@@ -145,7 +141,6 @@ export class ChoralesService {
       data: { photoFileId: dto.photoFileId },
       select: {
         id: true,
-        code: true,
         name: true,
         photoFileId: true,
         updatedAt: true,

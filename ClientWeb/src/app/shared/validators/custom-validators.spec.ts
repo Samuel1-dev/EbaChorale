@@ -33,12 +33,6 @@ describe('CustomValidators', () => {
     });
   });
 
-  it('valide le format du code de profil personnalisé', () => {
-    const validator = CustomValidators.profileCodeFormat();
-    expect(validator(new FormControl('bad-code'))).toBeTruthy();
-    expect(validator(new FormControl('CHEF_PUPITRE_1'))).toBeNull();
-  });
-
   it('valide la robustesse du mot de passe et la confirmation', () => {
     const group = new FormGroup({
       newPassword: new FormControl('abc', [CustomValidators.strongPassword()]),

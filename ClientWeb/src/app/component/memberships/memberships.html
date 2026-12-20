@@ -65,7 +65,7 @@
           <tr>
             <th>Membre</th>
             <th>Chorale</th>
-            <th>Rôle / Profil</th>
+            <th>Rôle</th>
             <th>Date</th>
             <th>Statut</th>
             <th>Actions</th>
@@ -81,9 +81,6 @@
               <td>{{ item.choir?.name || 'Chorale' }}</td>
               <td>
                 <span class="cell-primary">{{ item.role | choirRoleLabel }}</span>
-                @if (item.profile) {
-                  <span class="cell-secondary">Profil : {{ item.profile.name }}</span>
-                }
               </td>
               <td>{{ item.requestedAt | date: 'dd/MM/yyyy' }}</td>
               <td>
@@ -176,15 +173,6 @@
             </option>
           </select>
         </div>
-        <div class="form-field">
-          <label class="form-label" for="ap-profile">Profil personnalisé (optionnel)</label>
-          <select id="ap-profile" class="form-control" formControlName="profileId">
-            <option value="">Aucun profil personnalisé</option>
-            @for (profile of modalProfiles(); track profile.id) {
-              <option [value]="profile.id">{{ profile.name }}</option>
-            }
-          </select>
-        </div>
         <div class="modal-footer">
           <button type="button" class="btn btn--secondary" (click)="closeModals()">Annuler</button>
           <button type="submit" class="btn btn--primary" [disabled]="modalSaving()">
@@ -253,15 +241,6 @@
               <option value="CONDUCTOR">Chef d’orchestre</option>
               <option value="SPIRITUAL_ADVISOR">Conseiller spirituel</option>
               <option value="MEMBER">Membre</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="form-label" for="em-profile">Profil personnalisé</label>
-            <select id="em-profile" class="form-control" formControlName="profileId">
-              <option value="">Aucun</option>
-              @for (profile of modalProfiles(); track profile.id) {
-                <option [value]="profile.id">{{ profile.name }}</option>
-              }
             </select>
           </div>
           <div class="form-field">

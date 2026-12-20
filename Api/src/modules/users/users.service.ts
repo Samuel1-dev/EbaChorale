@@ -43,7 +43,6 @@ export class UsersService {
             choir: {
               select: {
                 id: true,
-                code: true,
                 name: true,
                 photoFileId: true,
               },

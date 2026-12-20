@@ -102,7 +102,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
     { label: 'Utilisateurs', route: '/utilisateurs', icon: 'users' },
     { label: 'Chorales', route: '/chorales', icon: 'choirs' },
     { label: 'Adhésions', route: '/adhesions', icon: 'memberships' },
-    { label: 'Rôles & Profils', route: '/roles-profils', icon: 'roles' },
+    { label: 'Rôles & Permissions', route: '/roles-profils', icon: 'roles' },
     { label: 'Journaux d’audit', route: '/journaux', icon: 'logs' },
   ];
 

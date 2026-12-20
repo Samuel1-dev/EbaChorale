@@ -175,7 +175,7 @@ describe('ChoirMembershipGuard', () => {
     }
   });
 
-  it('applique les permissions du profil personnalisé et les surcharges individuelles du membre', async () => {
+  it('applique les surcharges individuelles en plus des permissions du rôle', async () => {
     reflector.getAllAndOverride
       .mockReturnValueOnce('choirId')
       .mockReturnValueOnce(undefined)
@@ -187,10 +187,9 @@ describe('ChoirMembershipGuard', () => {
       userId,
       choirId: choirAId,
       role: ChoirRole.MEMBER,
-      profileId: 'prof-1',
       status: MembershipStatus.ACTIVE,
     });
-    prisma.choirProfilePermission.findMany.mockResolvedValue([
+    prisma.choirRolePermission.findMany.mockResolvedValue([
       { permission: ChoirPermission.CHOIR_READ, isGranted: true },
     ]);
     prisma.membershipPermissionOverride.findMany.mockResolvedValue([
